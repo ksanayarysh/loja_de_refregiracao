@@ -986,7 +986,7 @@ async function quickSearchHandler(q) {
       filtered = findSimilarProducts(products, q, 5);
       isFallback = true;
     }
-    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, isFallback ? 0 : total, 'inicio');
+    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, isFallback ? 0 : total, 'inicio', filtered);
     if (!filtered.length) {
       box.innerHTML = `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}?text=Ol%C3%A1!%20N%C3%A3o%20encontrei%20o%20produto%20que%20preciso." style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
       box.style.display = 'block';

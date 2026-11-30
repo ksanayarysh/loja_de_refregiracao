@@ -1009,7 +1009,7 @@ async function filterProducts() {
       filtered = findSimilarProducts(products, q, 8);
       isFallback = true;
     }
-    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, isFallback ? 0 : filtered.length, 'catalogo');
+    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, isFallback ? 0 : filtered.length, 'catalogo', filtered);
 
     // скрыть обычный каталог, показать результаты
     catalogEl.style.display = 'none';

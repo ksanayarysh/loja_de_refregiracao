@@ -193,6 +193,8 @@ async def stock_balance_v2(request: Request, _=Depends(basic_auth)):
         "deleted": request.query_params.get("deleted") == "1",
         "edited":  request.query_params.get("edited")  == "1",
         "opened":  request.query_params.get("opened")  == "1",
+        "zerado":  request.query_params.get("zerado", ""),
+        "entrou":  request.query_params.get("entrou", ""),
         "open_error": request.query_params.get("open_error"),
     })
 
@@ -200,7 +202,9 @@ async def stock_balance_v2(request: Request, _=Depends(basic_auth)):
 @router.post("/products/{product_id}/open")
 async def open_botija(product_id: int, qty: str = Form("1"), _=Depends(basic_auth)):
     """Открывает N бутижей: списывает N шт. закрытого товара и зачисляет
-    N × linked_qty кг связанному товару 'газ по кг'."""
+    N × linked_qty кг связанному товару 'газ по кг'.
+    Antes de entrar o gás novo, o saldo do gás em kg é ZERADO (o que sobrou no sistema
+    da botija anterior quase nunca bate com a realidade): tinha 3 kg, abriu 11 kg -> fica 11 kg."""
     try:
         qty_d = Decimal(qty.replace(",", "."))
         if qty_d <= 0:
@@ -221,6 +225,19 @@ async def open_botija(product_id: int, qty: str = Form("1"), _=Depends(basic_aut
 
         gas_qty = qty_d * Decimal(str(prod["linked_qty"]))
 
+        # zera o saldo atual do gás em kg (sobra ou falta da botija anterior)
+        saldo = Decimal(str((await conn.execute(
+            text("SELECT COALESCE(SUM(qty), 0) FROM stock_movements WHERE product_id = :pid"),
+            {"pid": prod["linked_product_id"]},
+        )).scalar() or 0))
+        if saldo != 0:
+            await conn.execute(
+                text("""INSERT INTO stock_movements (product_id, qty, movement_type, note, moved_at)
+                        VALUES (:pid, :qty, 'ajuste', :note, CURRENT_DATE)"""),
+                {"pid": prod["linked_product_id"], "qty": -saldo,
+                 "note": f"Zerado ao abrir {prod['name']} (saldo antes: {saldo.normalize():f} kg)"},
+            )
+
         await conn.execute(
             text("""INSERT INTO stock_movements (product_id, qty, movement_type, note, moved_at)
                     VALUES (:pid, :qty, 'abertura', :note, CURRENT_DATE)"""),
@@ -231,7 +248,7 @@ async def open_botija(product_id: int, qty: str = Form("1"), _=Depends(basic_aut
                     VALUES (:pid, :qty, 'abertura', :note, CURRENT_DATE)"""),
             {"pid": prod["linked_product_id"], "qty": gas_qty, "note": f"Gás de {prod['name']} aberta"},
         )
-    return RedirectResponse(url="/stock?opened=1", status_code=303)
+    return RedirectResponse(url=f"/stock?opened=1&zerado={saldo.normalize():f}&entrou={gas_qty.normalize():f}", status_code=303)
 
 
 # ── STOCK HISTORY (histórico de movimentos) ──

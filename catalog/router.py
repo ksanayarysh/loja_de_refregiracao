@@ -298,7 +298,7 @@ async def _track_product_view(product_id: int, slug: str, ip: str, ua: str, lang
 # ──────────────────────────────────────────────────────────────────────────────
 
 # ── VISIT TRACKING ─────────────────────────────────────────────────────────────
-_visit_cache: dict = {}  # ip -> timestamp, чтобы не спамить с одного IP
+_visit_cache: dict = {}  # (ip, dia BRT) -> 1: uma visita por pessoa por dia
 _EXCLUDED_IPS = {"177.192.23.188"}  # свои IP — не трекать
 
 
@@ -453,13 +453,14 @@ async def track_visit(request: Request):
         if _is_bot(ua) or _is_datacenter(ip):
             return JSONResponse({"ok": True, "skip": "bot"})
 
-        # Один визит с IP раз в 24 часа (уникальные посетители в день)
-        import time
-        last = _visit_cache.get(ip, 0)
-        is_new_today = time.time() - last > 86400
-        if not is_new_today:
+        # 1 visita por IP por DIA de Brasília (antes eram 24 h corridas: quem veio ontem às 19h
+        # e voltou hoje às 10h não contava hoje)
+        dia_key = (ip, now.strftime("%Y-%m-%d"))
+        if dia_key in _visit_cache:
             return JSONResponse({"ok": True, "skip": True})
-        _visit_cache[ip] = time.time()
+        if len(_visit_cache) > 20000:
+            _visit_cache.clear()
+        _visit_cache[dia_key] = 1
 
         # Сохраняем в БД
         await _ensure_visits_table()
@@ -472,7 +473,13 @@ async def track_visit(request: Request):
 
         # Определяем источник
         source = "direto"
-        if src == "Google Ads":
+        marca = ""                                        # gclid / gbraid / wbraid (vem no fim do src: "[gclid]")
+        if src.startswith("Google Ads") and src.endswith("]") and "[" in src:
+            marca = src[src.rindex("[") + 1:-1]
+        if src.startswith("Google Ads link salvo"):
+            # marca de anúncio no link, mas sem vir do Google agora: favorito/histórico/link repassado
+            source = "🔖 Link antigo de anúncio do Google (sem custo se não há campanha ativa)"
+        elif src.startswith("Google Ads"):
             source = "💰 Google Ads (anúncio pago)"
         elif src == "Google (grátis)":
             # srsltid: o Google põe essa marca em QUALQUER clique orgânico de site com Merchant Center
@@ -493,6 +500,7 @@ async def track_visit(request: Request):
             f"👀 <b>Novo visitante!</b>\n"
             f"Página: <b>{page}</b>\n"
             f"Fonte: {source}\n"
+            f"{('Marca: <code>' + marca + '</code> · veio de: ' + (referrer[:60] or 'sem referência') + chr(10)) if marca else ''}"
             f"Dispositivo: {device}\n"
             f"IP: <code>{ip}</code>\n"
             f"UA: <code>{ua[:80]}</code>\n"
@@ -518,27 +526,35 @@ async def _send_daily_digest():
 
         try:
             await _ensure_visits_table()
+            # "hoje" = dia de Brasília (o banco está em UTC: depois das 21h o CURRENT_DATE já é amanhã)
+            hoje_brt = "(NOW() AT TIME ZONE 'America/Sao_Paulo')::date"
+            def dia(col):
+                return f"({col} AT TIME ZONE 'America/Sao_Paulo')::date = {hoje_brt}"
+            def dia_utc(col):   # catalog_clicks grava datetime.utcnow() (hora UTC sem fuso)
+                return f"(({col})::timestamp AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date = {hoje_brt}"
             async with engine.connect() as conn:
-                visits_today = await conn.execute(text(
-                    "SELECT COUNT(DISTINCT ip) FROM site_visits WHERE visited_at::date = CURRENT_DATE AND referrer != ''"
-                ))
+                # visitantes = navegadores de verdade (o aviso de visita vem do JavaScript da página;
+                # robôs, a loja (/eu) e nuvens já ficam de fora na gravação). Inclui quem entrou direto.
+                vis = (await conn.execute(text(f"""
+                    SELECT COUNT(DISTINCT ip),
+                           COUNT(DISTINCT ip) FILTER (WHERE COALESCE(referrer, '') = '')
+                    FROM site_visits WHERE {dia('visited_at')}"""))).first()
                 wa_today = await conn.execute(text(
-                    "SELECT COUNT(*) FROM catalog_clicks "
-                    "WHERE clicked_at::date = CURRENT_DATE AND product_name != 'Telefone'"
+                    f"SELECT COUNT(*) FROM catalog_clicks WHERE {dia_utc('clicked_at')} AND product_name != 'Telefone'"
                 ))
                 calls_today = await conn.execute(text(
-                    "SELECT COUNT(*) FROM catalog_clicks "
-                    "WHERE clicked_at::date = CURRENT_DATE AND product_name = 'Telefone'"
+                    f"SELECT COUNT(*) FROM catalog_clicks WHERE {dia_utc('clicked_at')} AND product_name = 'Telefone'"
                 ))
-                top_products = await conn.execute(text("""
+                top_products = await conn.execute(text(f"""
                     SELECT product_name, COUNT(*) as n
                     FROM catalog_clicks
-                    WHERE clicked_at::date = CURRENT_DATE
+                    WHERE {dia_utc('clicked_at')}
                       AND product_name NOT IN ('Telefone', 'Geral', 'Banner comprar', 'Busca foto')
                     GROUP BY product_name ORDER BY n DESC LIMIT 5
                 """))
 
-                v = visits_today.scalar() or 0
+                v = (vis[0] if vis else 0) or 0
+                v_dir = (vis[1] if vis else 0) or 0
                 w = wa_today.scalar() or 0
                 c = calls_today.scalar() or 0
                 top = top_products.fetchall()
@@ -553,7 +569,7 @@ async def _send_daily_digest():
                 funil = ""
             await _send_tg(
                 f"📊 <b>Resumo do dia — {today_str}</b>\n\n"
-                f"👀 Visitantes: <b>{v}</b>\n"
+                f"👀 Visitantes: <b>{v}</b> (entraram direto: {v_dir}, vieram de Google/Instagram/links: {v - v_dir})\n"
                 f"💬 Cliques WhatsApp: <b>{w}</b>\n"
                 f"📞 Ligações: <b>{c}</b>\n\n"
                 f"🏆 Produtos mais consultados:\n{top_txt}"
@@ -573,8 +589,12 @@ async def _funil_do_dia() -> str:
         except Exception:
             return 0
     async with engine.connect() as conn:
-        viram = await um(conn, f"SELECT COUNT(DISTINCT ip) FROM product_views WHERE {dia('viewed_at')} "
-                               "AND LENGTH(COALESCE(user_agent, '')) >= 20")
+        # só navegadores de verdade: abriu produto E a página rodou o JavaScript (gravou visita hoje).
+        # Robô que se passa por Chrome abre a página mas não roda o script -> não conta.
+        viram = await um(conn, f"""SELECT COUNT(DISTINCT pv.ip) FROM product_views pv
+                                   WHERE {dia('pv.viewed_at')}
+                                     AND EXISTS (SELECT 1 FROM site_visits sv
+                                                 WHERE sv.ip = pv.ip AND {dia('sv.visited_at')})""")
         clicaram = await um(conn, f"SELECT COUNT(DISTINCT ip) FROM product_events WHERE event = 'cart' AND {dia('created_at')}")
         frete = await um(conn, f"SELECT COUNT(DISTINCT ip) FROM frete_log WHERE {dia('created_at')}")
         checkout = await um(conn, f"SELECT COUNT(DISTINCT ip) FROM product_events WHERE event = 'checkout' AND {dia('created_at')}")
@@ -1703,7 +1723,8 @@ async def api_kit_config():
 
 # ── LALAMOVE: FRETE ───────────────────────────────────────────────────────────
 LALA_DEBUG_TOKEN = os.environ.get("LALA_DEBUG_TOKEN", "")  # usado só pelo simular-pago (checkout.py)
-LALA_SERVICES = set(os.environ.get("LALA_SERVICES", "LALAGO,LALAPRO,HATCHBACK").split(","))
+# "Moto com baú" (LALAPRO) saiu do site de vez em 26/11 — mesmo que a variável LALA_SERVICES ainda tenha
+LALA_SERVICES = set(os.environ.get("LALA_SERVICES", "LALAGO,HATCHBACK").split(",")) - {"LALAPRO"}
 _frete_hits: dict = {}  # ip -> [timestamps], anti-abuso
 
 @router.post("/api/frete")
@@ -2106,11 +2127,6 @@ async def _frete_cep_core(request: Request, cep: str = ""):
         label, hint = FRETE_OPTIONS[s]
         options.append({"service": s, "label": label, "hint": hint, "price": float(q["price"])})
         distance_m = distance_m or int(q["distance_m"] or 0)
-
-    # "Moto com baú" mais caro (ou igual) que o carro não faz sentido para o cliente: não mostra
-    carro = next((o["price"] for o in options if o["service"] == "HATCHBACK"), None)
-    if carro is not None:
-        options = [o for o in options if not (o["service"] == "LALAPRO" and o["price"] >= carro)]
 
     if not options or distance_m / 1000 > FRETE_MAX_KM:
         data = _frete_combinar(geo)
@@ -2737,6 +2753,40 @@ async def catalog_api():
     ]
 
 
+_jserr_avisado: dict = {}
+
+
+@router.post("/api/track/jserr")
+async def track_jserr(request: Request):
+    """Erro de JavaScript numa página do site (visto no navegador de um cliente) -> Telegram.
+    O mesmo erro na mesma página só avisa 1 vez a cada 6 h."""
+    try:
+        import time, html as _h
+        ua = request.headers.get("user-agent", "")
+        if _is_owner(request) or _is_bot(ua) or _is_datacenter(_client_ip(request)):
+            return JSONResponse({"ok": True, "skip": True})
+        body = await request.json()
+        msg = str(body.get("msg") or "")[:300]
+        page = str(body.get("page") or "")[:150]
+        onde = str(body.get("onde") or "")[:200]
+        if not msg:
+            return JSONResponse({"ok": False})
+        chave = f"{page}|{msg[:120]}"
+        if time.time() - _jserr_avisado.get(chave, 0) < 21600:
+            return JSONResponse({"ok": True, "skip": "dup"})
+        if len(_jserr_avisado) > 1000:
+            _jserr_avisado.clear()
+        _jserr_avisado[chave] = time.time()
+        device = "📱" if any(m in ua.lower() for m in ("mobile", "android", "iphone")) else "🖥"
+        await _send_tg(f"🐞 <b>Erro de JavaScript no site</b>\nPágina: <code>{_h.escape(page)}</code>\n"
+                       f"Erro: <code>{_h.escape(msg)}</code>\n"
+                       f"{('Onde: <code>' + _h.escape(onde) + '</code>' + chr(10)) if onde else ''}"
+                       f"{device} <code>{_h.escape(ua[:80])}</code>")
+        return JSONResponse({"ok": True})
+    except Exception:
+        return JSONResponse({"ok": False})
+
+
 @router.post("/api/track/search")
 async def track_search(request: Request):
     try:
@@ -2768,7 +2818,15 @@ async def track_search(request: Request):
         now_str = datetime.now(BRT).strftime('%d/%m %H:%M')
         page_label = {"inicio": "🏠 Início", "produto": "📦 Página de produto"}.get(page, "📋 Catálogo")
         achou = ("" if n is None else ("\n⚠️ <b>Nenhum produto encontrado</b>" if n == 0 else f"\nResultados: {n}"))
-        await _send_tg(f"🔍 <b>Busca no site</b>\nPágina: {page_label}\nBusca: <b>{query}</b>{achou}\nHorário: {now_str}")
+        # o que apareceu na tela (até 5); com 0 resultados são as sugestões "talvez você quis dizer"
+        nomes = [str(x)[:80] for x in (body.get("nomes") or []) if x][:5] if isinstance(body.get("nomes"), list) else []
+        mostrou = ""
+        if nomes:
+            titulo = "Sugeriu (parecidos)" if n == 0 else "Mostrou"
+            mostrou = f"\n{titulo}:\n" + "\n".join("• " + _html.escape(x) for x in nomes)
+            if n and n > len(nomes):
+                mostrou += f"\n… e mais {n - len(nomes)}"
+        await _send_tg(f"🔍 <b>Busca no site</b>\nPágina: {page_label}\nBusca: <b>{query}</b>{achou}{mostrou}\nHorário: {now_str}")
         return JSONResponse({"ok": True})
     except Exception:
         return JSONResponse({"ok": False})

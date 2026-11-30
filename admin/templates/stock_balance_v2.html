@@ -83,7 +83,7 @@
     {% if added %}<div class="msg ok">✅ Movimento registrado!</div>{% endif %}
     {% if deleted %}<div class="msg del">🗑 Movimento excluído.</div>{% endif %}
     {% if edited %}<div class="msg ok">✅ Movimento atualizado.</div>{% endif %}
-    {% if opened %}<div class="msg ok">🔓 Botija aberta — gás transferido para o estoque em kg!</div>{% endif %}
+    {% if opened %}<div class="msg ok">🔓 Botija aberta — entraram {{ entrou | replace('.', ',') }} kg no estoque do gás.{% if zerado and zerado != '0' %} O saldo anterior ({{ zerado | replace('.', ',') }} kg) foi zerado.{% endif %}</div>{% endif %}
     {% if open_error == 'not_linked' %}<div class="msg del">⚠️ Este produto não está vinculado a um gás em kg. Edite o produto e defina o vínculo primeiro.</div>{% endif %}
     {% if open_error == 'qty' %}<div class="msg del">⚠️ Quantidade inválida.</div>{% endif %}
 
@@ -158,7 +158,7 @@
                   <a class="act-btn" href="/stock/new?product_id={{ s.id }}">+ Entrada</a>
                   <a class="act-btn" href="/stock/history?product_id={{ s.id }}">Histórico</a>
                   {% if s.is_botija and s.linked_product_id %}
-                  <form method="post" action="/products/{{ s.id }}/open" style="margin:0" onsubmit="return confirm('Abrir 1 {{ s.name }}?');">
+                  <form method="post" action="/products/{{ s.id }}/open" style="margin:0" onsubmit="return confirm('Abrir 1 {{ s.name }}?\n\nO saldo atual do gás em kg será zerado e fica só o gás desta botija.');">
                     <input type="hidden" name="qty" value="1">
                     <button type="submit" class="act-btn" title="Abrir botija (converter em gás kg)">🔓</button>
                   </form>

@@ -37,7 +37,10 @@ window.addEventListener('load', function() {
 (function(){try{
   if (sessionStorage.getItem('mtf_src')) return;
   var q = new URLSearchParams(location.search), r = document.referrer || '', src = 'direto';
-  if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) src = 'Google Ads';
+  /* marca de anúncio do Google: veio direto do Google (referência google.*) = clique no anúncio agora;
+     sem referência = link antigo com a marca (favorito, histórico, aba restaurada, link repassado) */
+  var tag = q.get('gclid') ? 'gclid' : q.get('gbraid') ? 'gbraid' : q.get('wbraid') ? 'wbraid' : '';
+  if (tag) src = (/google\./.test(r) ? 'Google Ads' : 'Google Ads link salvo') + ' [' + tag + ']';
   else if (q.get('srsltid')) src = 'Google (grátis)';   // vitrine grátis do Merchant Center / resultado orgânico com produto
   else if (q.get('utm_source')) src = q.get('utm_source') + (q.get('utm_medium') ? ' / ' + q.get('utm_medium') : '') + (q.get('utm_campaign') ? ' · ' + q.get('utm_campaign') : '');
   else if (q.get('fbclid')) src = /instagram/i.test(r) ? 'Instagram' : 'Facebook/Instagram';
@@ -50,20 +53,46 @@ window.addEventListener('load', function() {
 }catch(e){}})();
 /* Busca rápida do topo (todas as páginas): todas as palavras precisam aparecer (nome, categoria ou descrição);
    ordem: palavra inteira no NOME > começo de palavra no nome > dentro do nome > categoria > só na descrição.
-   "rele" acha "Relé"; "rele 1/4" acha "Rele embraco 1/4" antes do kit que só cita relé na descrição. */
+   "rele" acha "Relé"; "rele 1/4" acha "Rele embraco 1/4" antes do kit que só cita relé na descrição.
+   - palavra de 1–2 letras ("co", "te"): só começo de palavra no nome/categoria (não varre descrição)
+   - erro de digitação de 1 letra ("rene" -> "rele", "amperimetrico" -> "amperométrico", "mtrph5531" -> "mtrph5231")
+   - texto colado com "-", ":", "," etc.: a pontuação é ignorada; "mtrph-5531" = "mtrph5531"
+   - se há produtos com a palavra no nome, os que só citam a palavra na descrição saem da lista */
 /* palavras que não ajudam a achar o produto */
-var MTF_STOP = {de:1,da:1,do:1,das:1,dos:1,para:1,pra:1,pro:1,com:1,e:1,a:1,o:1,no:1,na:1,em:1,'p/':1,p:1,um:1,uma:1};
+var MTF_STOP = {de:1,da:1,do:1,das:1,dos:1,para:1,pra:1,pro:1,com:1,e:1,a:1,o:1,no:1,na:1,em:1,'p/':1,p:1,um:1,uma:1,
+  pecas:1,peca:1,original:1,modelo:1};
 /* sinônimos do jeito que o cliente fala -> como está no nome do produto */
 var MTF_SIN = {congelado:'freezer', congelados:'freezer', congelador:'freezer', refrigerador:'geladeira',
-  lavadora:'maquina', lava:'maquina', ventilacao:'ventilador', ventilação:'ventilador', split:'ar', ac:'ar'};
+  lavadora:'maquina', lava:'maquina', ventilacao:'ventilador', ventilação:'ventilador', split:'ar', ac:'ar',
+  cbb:'capacitor', cbb65:'capacitor', cbb61:'capacitor', cbb60:'capacitor', amperimetrico:'amperometrico'};
 function mtfSearch(products, q, limit){
-  var n = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
-  var toks = n(q).split(/\s+/).filter(function(t){ return t && !MTF_STOP[t]; });
-  if (!toks.length) toks = n(q).split(/\s+/).filter(Boolean);
+  /* sem acento; "2.5" = "2,5" */
+  var n = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/(\d)\.(\d)/g, '$1,$2'); };
+  /* pontuação nas pontas sai ("partida:" -> "partida", "hp," -> "hp"); "-" e ":" soltos somem */
+  var limpa = function(t){ return t.replace(/^[^a-z0-9]+|[^a-z0-9%]+$/g, ''); };
+  var crus = n(q).replace(/[–—]/g, '-').split(/\s+/).map(limpa).filter(Boolean);
+  var toks = crus.filter(function(t){ return !MTF_STOP[t] && (t.length > 1 || /\d/.test(t)); });
+  if (!toks.length) toks = crus;
   if (!toks.length) return [];
   var qq = n(q).trim();
+  function lev1(a, b, max){                          // distância de edição <= max (só para palavras parecidas)
+    if (Math.abs(a.length - b.length) > max) return false;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i]; var menor = i;
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < menor) menor = cur[j];
+      }
+      if (menor > max) return false;
+      prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
   // número digitado com um dígito a mais (ex.: "4404" -> "404")
   function quaseNumero(t, words){
+    if (!/^[a-z]*\d+[a-z]*$/.test(t)) return false;   // só código simples ("11,34 kg" não vira "134")
     var dig = t.replace(/\D/g, '');                     // "r4404" ou "4404" -> "4404"
     if (dig.length < 4) return false;
     var nums = [];                                     // números dentro do nome: "r404a" -> "404"
@@ -74,52 +103,87 @@ function mtfSearch(products, q, limit){
     }
     return false;
   }
-  function pontua(t, nome, words, cat, desc){
+  /* devolve a pontuação da palavra; FRACO = achou só na descrição (vale pouco) */
+  var FRACO = 0.5;
+  function pontua(t, P){
+    var nome = P.nome, words = P.words, cat = P.cat, desc = P.desc;
     if (words.indexOf(t) >= 0) return 10;
     if (words.some(function(w){ return w.indexOf(t) === 0; })) return 7;
-    if (nome.indexOf(t) >= 0) return 4;
+    // digitou mais que o nome tem: "r410a" acha "R410", "em2u80" acha "EM2U80HLP" pelo começo
+    if (/\d/.test(t) && words.some(function(w){ return w.length >= 3 && /\d/.test(w) && /[a-z]/.test(w) && t.indexOf(w) === 0; })) return 7;
+    var curta = t.length <= 2;
+    if (curta) {                                       // "co", "te": começo de palavra na categoria; "ar": palavra inteira na descrição
+      if (P.catWords.some(function(w){ return w.indexOf(t) === 0; })) return 2;
+      return P.descWords.indexOf(t) >= 0 ? FRACO : -1;
+    }
+    var tj = t.replace(/[-.]/g, '');                   // "mtrph-5531" -> "mtrph5531"
+    if (nome.indexOf(t) >= 0 || (tj !== t && P.junto.indexOf(tj) >= 0)) return 4;
     if (cat.indexOf(t) >= 0) return 2;
-    if (desc.indexOf(t) >= 0) return (/\d/.test(t) && t.length >= 4) ? 8 : 0.5;   // código/modelo no texto vale quase como no nome
+    if (/\d/.test(t) && t.length >= 4 && (desc.indexOf(t) >= 0 || (tj !== t && P.descJunto.indexOf(tj) >= 0)))
+      return 5;                                        // código/modelo no texto vale, mas menos que no nome
+    if (t.length === 3 ? P.descWords.indexOf(t) >= 0 : desc.indexOf(t) >= 0) return FRACO;
     if (quaseNumero(t, words)) return 5;
     var sin = MTF_SIN[t];
     if (sin && (nome.indexOf(sin) >= 0 || cat.indexOf(sin) >= 0)) return 3;
+    if (tj.length >= 4) {                              // erro de digitação: 1 letra (2 em palavra longa)
+      var max = tj.length >= 8 ? 2 : 1, temNum = /\d/.test(tj);
+      var ok = P.junta.some(function(w){
+        if (temNum !== /\d/.test(w) || w[0] !== tj[0]) return false;
+        return lev1(tj, w, temNum ? 1 : max) || (tj.length >= 5 && w.length > tj.length && lev1(tj, w.slice(0, tj.length), 1));
+      });
+      if (ok) return 3;
+    }
     return -1;
   }
-  function busca(minPct){
+  var prep = products.map(function(p){
+    var nome = n(p.name), cat = n(p.category), desc = n(p.description);
+    var words = nome.split(/[^a-z0-9/.,]+/).filter(Boolean);
+    return { nome: nome, cat: cat, desc: desc, words: words,
+      catWords: cat.split(/[^a-z0-9]+/).filter(Boolean),
+      descWords: desc.split(/[^a-z0-9/]+/).filter(Boolean),
+      junto: nome.replace(/[\s\-.]/g, ''), descJunto: desc.replace(/[\s\-.]/g, ''),
+      junta: nome.split(/\s+/).map(function(w){ return w.replace(/[^a-z0-9/]/g, ''); }).filter(function(w){ return w.length >= 3; }) };
+  });
+  function busca(minPct, minAchou){
     var out = [];
     products.forEach(function(p, i){
-      var nome = n(p.name), cat = n(p.category), desc = n(p.description);
-      var words = nome.split(/[^a-z0-9/.,]+/).filter(Boolean);
-      var score = 0, achou = 0;
+      var P = prep[i];
+      var score = 0, achou = 0, fraco = false;
       for (var k = 0; k < toks.length; k++) {
-        var pt = pontua(toks[k], nome, words, cat, desc);
-        if (pt >= 0) { score += pt; achou++; }
+        var pt = pontua(toks[k], P);
+        if (pt >= 0) { score += pt; achou++; if (pt === FRACO) fraco = true; }
         else if (minPct >= 1) return;                // modo exato: falta uma palavra, fora
       }
-      if (achou / toks.length < minPct || achou === 0) return;
-      if (minPct < 1 && pontua(toks[0], nome, words, cat, desc) < 2) return;  // modo flexível: a 1ª palavra (o que é) tem que estar
+      if (achou / toks.length < minPct || achou === 0 || achou < (minAchou || 1)) return;
+      if (minPct < 1 && pontua(toks[0], P) < 2) return;  // modo flexível: a 1ª palavra (o que é) tem que estar
       score -= (toks.length - achou) * 6;
-      if (nome.indexOf(qq) === 0) score += 6;
-      else if (nome.indexOf(qq) >= 0) score += 3;
+      if (P.nome.indexOf(qq) === 0) score += 6;
+      else if (P.nome.indexOf(qq) >= 0) score += 3;
       if (p.in_stock === false) score -= 3;
       if (!p.sale_price) score -= 1;
-      out.push({ p: p, s: score, i: i, l: nome.length });
+      out.push({ p: p, s: score, i: i, l: P.nome.length, f: fraco });
     });
+    // tem produto com as palavras no nome/categoria? então quem só cita na descrição sai
+    var fortes = out.filter(function(x){ return !x.f; });
+    if (fortes.length >= 3) out = fortes;
     out.sort(function(a, b){ return (b.s - a.s) || (a.l - b.l) || (a.i - b.i); });
     return out;
   }
   var r = busca(1);                                   // 1º: todas as palavras
   if (!r.length && toks.length >= 2) r = busca(0.5);  // 2º: pelo menos metade (ex.: "chave seletora da ventilação")
+  if (!r.length && toks.length >= 4) r = busca(0.3, 2);  // 3º: frase longa colada (modelo + tensão + gás...)
   return r.slice(0, limit || 8).map(function(x){ return x.p; });
 }
 /* registra a busca (com quantos produtos achou) 1,5 s depois que a pessoa para de digitar */
 var _mtfBuscaT = null;
-function mtfTrackSearch(q, n, page){
+/* lista = produtos que apareceram na tela (vão os 5 primeiros nomes para o aviso no Telegram) */
+function mtfTrackSearch(q, n, page, lista){
   clearTimeout(_mtfBuscaT);
+  var nomes = (lista || []).slice(0, 5).map(function(p){ return String((p && p.name) || '').slice(0, 80); });
   _mtfBuscaT = setTimeout(function(){
     try {
       fetch('/api/track/search', {method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({query: q, page: page, n: n})}).catch(function(){});
+        body: JSON.stringify({query: q, page: page, n: n, nomes: nomes})}).catch(function(){});
       if (typeof gtag !== 'undefined') gtag('event', 'search', {search_term: q});
     } catch(e) {}
   }, 1500);
@@ -130,6 +194,26 @@ document.addEventListener('keydown', function(e){
     if (v.length >= 2) location.href = '/catalogo?q=' + encodeURIComponent(v);
   }
 });
+/* erro de JavaScript nas nossas páginas (ex.: botão do carrinho/checkout parou) -> aviso no Telegram.
+   Só erros do próprio site (extensões e scripts de fora chegam como "Script error." e são ignorados). */
+(function(){
+  var n = 0;
+  function manda(msg, onde){
+    try {
+      if (n++ >= 3 || /(^|; )mtf_eu=1/.test(document.cookie)) return;
+      msg = String(msg || '').slice(0, 300);
+      if (!msg || /^Script error\.?$/i.test(msg) || /ResizeObserver loop/i.test(msg)) return;
+      onde = String(onde || '');
+      if (onde && onde.indexOf(location.host) < 0 && onde.indexOf('/') !== 0) return;   // script de outro site
+      fetch('/api/track/jserr', {method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
+        body: JSON.stringify({msg: msg, onde: onde.slice(0, 200), page: location.pathname})}).catch(function(){});
+    } catch(e) {}
+  }
+  window.addEventListener('error', function(e){ if (e && e.message) manda(e.message, (e.filename || '') + (e.lineno ? ':' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function(e){
+    var r = e && e.reason; manda('Promise: ' + ((r && (r.message || r)) || ''), (r && r.stack || '').split('\n')[1] || '');
+  });
+})();
 function mtfSrc(){ try { return sessionStorage.getItem('mtf_src') || ''; } catch(e) { return ''; } }
 </script>
 

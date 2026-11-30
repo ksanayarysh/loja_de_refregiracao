@@ -174,3 +174,16 @@ async def catalogo_revenda(request: Request, _=Depends(basic_auth)):
                 "outubro", "novembro", "dezembro"][hoje.month - 1] + f" de {hoje.year}",
         "pix_pct": os.environ.get("PIX_DESCONTO_PCT", "3"),
     })
+
+
+# ── ORÇAMENTO EM PDF ──────────────────────────────────────────────────────────
+# O carrinho (/checkout) guarda os itens em localStorage ("mtf_orcamento") e abre esta página.
+# Aqui dá para preencher (ou não) os dados do cliente e salvar em PDF pelo "Imprimir" do navegador.
+@router.get("/orcamento", response_class=HTMLResponse)
+async def orcamento_pdf(request: Request, _=Depends(basic_auth)):
+    agora = datetime.now(timezone(timedelta(hours=-3)))
+    return templates.TemplateResponse("orcamento.html", {
+        "request": request, "site_url": _site(),
+        "hoje": agora.strftime("%d/%m/%Y"),
+        "numero": agora.strftime("%y%m%d-%H%M"),
+    })

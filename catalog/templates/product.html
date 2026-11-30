@@ -1410,12 +1410,12 @@ async function calcFrete() {
       </div>`).join('');
     box.innerHTML = `
       <div class="frete-local">📍 ${local} · ${km} km</div>
-      ${rows}
       <div class="frete-ok">
         <div class="fr-ic">🏪</div>
         <div><strong>Retirada na loja</strong> <span class="fr-h">– Av. Brasil, 6818</span></div>
         <div class="frete-price frete-free">Grátis</div>
       </div>
+      ${rows}
       `
       + freteExtras(minP, freteCep.value, true)
       + `<details class="frete-mais"><summary>ℹ️ Prazo e outras formas de entrega</summary>
@@ -1469,7 +1469,7 @@ async function quickSearchHandler(q) {
       : products.filter(p => _nrm(p.name).includes(_nrm(q)));
     const total = todos.length, isFallback = false;
     const filtered = todos.slice(0, 8);
-    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, total, 'produto');
+    if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, total, 'produto', filtered);
     if (!filtered.length) {
       box.innerHTML = `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
       box.style.display = 'block'; return;

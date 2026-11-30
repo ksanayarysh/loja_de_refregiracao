@@ -91,3 +91,72 @@ async def force_domain(request: Request, call_next):
 #     import asyncio
 #     from gsc_cron import _scheduler
 #     asyncio.create_task(_scheduler())
+
+# ── AVISO DE ERROS NO TELEGRAM ─────────────────────────────────────────────────
+# Fica por fora de tudo (último middleware = o mais externo), então pega:
+#   • erro 500 / exceção no código  → 🚨 com o tipo do erro e a linha
+#   • 404 em página de produto/categoria/blog (link quebrado; avisa também se foi o Googlebot)
+#   • página que demorou mais de 4 s (como o travamento do ALTER TABLE em 21/11)
+# Não repete o mesmo aviso: 500 = 1 a cada 30 min por erro; 404/lento = 1 por endereço a cada 12 h.
+import time as _time
+import traceback as _tb
+from html import escape as _esc
+from fastapi.responses import PlainTextResponse as _Plain
+
+_erro_avisado: dict = {}
+
+
+def _pode_avisar(chave: str, segundos: int) -> bool:
+    agora = _time.time()
+    if agora - _erro_avisado.get(chave, 0) < segundos:
+        return False
+    if len(_erro_avisado) > 2000:
+        _erro_avisado.clear()
+    _erro_avisado[chave] = agora
+    return True
+
+
+def _quem(request: Request) -> str:
+    from router import _is_bot
+    ua = request.headers.get("user-agent", "")
+    if "googlebot" in ua.lower() or "google-inspectiontool" in ua.lower() or "storebot-google" in ua.lower():
+        return "🤖 Googlebot"
+    return "🤖 robô" if _is_bot(ua) else ("📱 pessoa (celular)" if any(m in ua.lower() for m in ("mobile", "android", "iphone")) else "🖥 pessoa (computador)")
+
+
+async def _avisa(msg: str):
+    try:
+        from router import _send_tg
+        await _send_tg(msg)
+    except Exception:
+        pass
+
+
+@app.middleware("http")
+async def avisa_erros(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/static/") or path in ("/healthz", "/favicon.ico"):
+        return await call_next(request)
+    t0 = _time.time()
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        quadro = _tb.extract_tb(e.__traceback__)
+        onde = next((f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} ({f.name})" for f in reversed(quadro)
+                     if "site-packages" not in f.filename), "?")
+        if _pode_avisar(f"500|{type(e).__name__}|{onde}", 1800):
+            await _avisa(f"🚨 <b>Erro no site (500)</b>\nPágina: <code>{_esc(path[:150])}</code>\n"
+                         f"Erro: <code>{_esc(type(e).__name__)}: {_esc(str(e)[:300])}</code>\n"
+                         f"Onde: <code>{_esc(onde)}</code>\nQuem: {_quem(request)}")
+        return _Plain("Erro interno — tente de novo em instantes.", status_code=500)
+    dur = _time.time() - t0
+    st = response.status_code
+    if st >= 500 and _pode_avisar(f"5xx|{st}|{path}", 1800):
+        await _avisa(f"🚨 <b>Erro no site ({st})</b>\nPágina: <code>{_esc(path[:150])}</code>\nQuem: {_quem(request)}")
+    elif st == 404 and path.startswith(("/product/", "/category/", "/blog/", "/kit/")) and _pode_avisar(f"404|{path}", 43200):
+        ref = request.headers.get("referer", "")
+        await _avisa(f"⚠️ <b>Página não encontrada (404)</b>\n<code>{_esc(path[:150])}</code>\n"
+                     f"Veio de: {_esc(ref[:100]) or 'sem referência'}\nQuem: {_quem(request)}")
+    elif dur > 4 and request.method in ("GET", "HEAD") and not path.startswith(("/api/", "/img-proxy")) and _pode_avisar(f"lento|{path}", 43200):
+        await _avisa(f"🐢 <b>Página lenta</b>: {dur:.1f} s\n<code>{_esc(path[:150])}</code>\nQuem: {_quem(request)}")
+    return response

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Orçamento {{ numero }} — M.T.F Refrigeração</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; background: #eef0f3; overflow-x: hidden; }
+  /* ── painel (não sai no PDF) ── */
+  .painel { max-width: 210mm; margin: 16px auto; background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .painel h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  .painel p.d { margin: 0 0 12px; color: #6b7280; font-size: .88rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .grid .full { grid-column: 1 / -1; }
+  .painel label { display: block; font-size: .8rem; font-weight: 700; margin-bottom: 3px; color: #374151; }
+  .painel input, .painel textarea { width: 100%; padding: 9px 10px; border: 1px solid #d6d9e0; border-radius: 8px; font: inherit; font-size: .92rem; }
+  .painel textarea { min-height: 56px; resize: vertical; }
+  .acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .acoes button, .acoes a { padding: 12px 18px; border-radius: 10px; border: none; font: inherit; font-weight: 900; font-size: .95rem; cursor: pointer; text-decoration: none; }
+  .b-pdf { background: #e2144a; color: #fff; }
+  .b-volta { background: #fff; color: #111; border: 1px solid #ccc !important; }
+  .dica { margin-top: 10px; font-size: .8rem; color: #6b7280; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ── documento ── */
+  .folha { width: 210mm; min-height: 297mm; margin: 0 auto 24px; background: #fff; padding: 14mm 15mm 16mm; box-shadow: 0 2px 14px rgba(0,0,0,.1); position: relative; }
+  .topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid #e2144a; padding-bottom: 10px; }
+  .topo img { height: 20mm; }
+  .loja { font-size: 8.5pt; color: #374151; line-height: 1.45; text-align: right; }
+  .loja b { font-size: 10pt; color: #111; }
+  .titulo { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 8px; }
+  .titulo h2 { margin: 0; font-size: 17pt; letter-spacing: .5px; }
+  .titulo .num { font-size: 9pt; color: #374151; text-align: right; }
+  .cliente { background: #fbf7f2; border: 1px solid #f0e3d3; border-radius: 6px; padding: 8px 10px; font-size: 9pt; line-height: 1.5; margin-bottom: 10px; }
+  .cliente b { display: inline-block; min-width: 22mm; color: #6b7280; font-weight: 700; }
+  table.itens { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .itens th { background: #111827; color: #fff; text-align: left; padding: 6px 7px; font-size: 8.5pt; }
+  .itens td { padding: 6px 7px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  .itens tr:nth-child(even) td { background: #fafafa; }
+  .itens .n { text-align: right; white-space: nowrap; }
+  .itens .c { text-align: center; white-space: nowrap; }
+  .itens small { color: #15803d; font-weight: 700; }
+  .tot { margin: 10px 0 0 auto; width: 78mm; font-size: 10pt; }
+  .tot div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .tot .desc { color: #15803d; }
+  .tot .final { border-top: 2px solid #111; margin-top: 4px; padding-top: 6px; font-size: 13pt; font-weight: 900; }
+  .tot .final span:last-child { color: #e2144a; }
+  .obs { margin-top: 14px; font-size: 9pt; white-space: pre-wrap; }
+  .cond { margin-top: 14px; font-size: 8.3pt; color: #4b5563; line-height: 1.55; border-top: 1px dashed #d1d5db; padding-top: 8px; }
+  .rodape { position: absolute; left: 15mm; right: 15mm; bottom: 9mm; font-size: 7.8pt; color: #6b7385; display: flex; justify-content: space-between; }
+  .vazio { text-align: center; padding: 40px; color: #6b7280; }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .painel { display: none !important; }
+    .folha { box-shadow: none; margin: 0; zoom: 1 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="painel">
+  <h1>📄 Orçamento em PDF</h1>
+  <p class="d">Dados do cliente são opcionais — o que ficar vazio não aparece no orçamento.</p>
+  <div class="grid">
+    <div><label>Nome / Empresa</label><input id="f-nome" maxlength="120"></div>
+    <div><label>CPF / CNPJ</label><input id="f-doc" maxlength="20" inputmode="numeric"></div>
+    <div><label>Telefone / WhatsApp</label><input id="f-tel" maxlength="30" inputmode="tel"></div>
+    <div><label>E-mail</label><input id="f-mail" maxlength="120" inputmode="email"></div>
+    <div class="full"><label>Endereço</label><input id="f-end" maxlength="200"></div>
+    <div><label>Validade (dias)</label><input id="f-val" type="number" min="1" max="90" value="7"></div>
+    <div><label>Vendedor (opcional)</label><input id="f-vend" maxlength="60"></div>
+    <div class="full"><label>Observações</label><textarea id="f-obs" maxlength="600" placeholder="Ex.: prazo de entrega, condições combinadas..."></textarea></div>
+  </div>
+  <div class="acoes">
+    <button class="b-pdf" type="button" onclick="salvarPdf()">🖨 Salvar em PDF</button>
+    <a class="b-volta" href="/checkout">← Voltar ao carrinho</a>
+  </div>
+  <div class="dica">No celular: Compartilhar/Imprimir → "Salvar como PDF". No computador: destino "Salvar como PDF".</div>
+</div>
+
+<div class="folha" id="folha">
+  <div class="topo">
+    <img src="{{ site_url }}/static/images/mtf-logo.png" alt="M.T.F Refrigeração">
+    <div class="loja">
+      <b>M.T.F Refrigeração</b><br>
+      Av. Brasil, 6818 — Bonsucesso, Rio de Janeiro/RJ<br>
+      WhatsApp (21) 97153-8839<br>
+      mtfrefrigeracao.com.br · @mtf_refrigeracao
+    </div>
+  </div>
+  <div class="titulo">
+    <h2>ORÇAMENTO</h2>
+    <div class="num">Nº {{ numero }}<br>Data: {{ hoje }}<br><span id="d-val"></span></div>
+  </div>
+  <div class="cliente" id="d-cli" style="display:none"></div>
+  <div id="d-itens"></div>
+  <div class="obs" id="d-obs" style="display:none"></div>
+  <div class="cond">
+    Preços em reais (R$). Orçamento sujeito à disponibilidade de estoque no momento da compra.<br>
+    Retirada na loja ou entrega no Rio de Janeiro (frete à parte, calculado no fechamento do pedido).<br>
+    Pagamento: Pix, dinheiro ou cartão.
+  </div>
+  <div class="rodape"><span>M.T.F Refrigeração · Av. Brasil, 6818 — Bonsucesso</span><span id="d-vend"></span></div>
+</div>
+
+<script>
+  const brl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const qtyF = q => String(+Number(q).toFixed(3)).replace('.', ',');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let dados = null;
+  try { dados = JSON.parse(localStorage.getItem('mtf_orcamento') || 'null'); } catch (e) {}
+
+  // lembra o que foi digitado (se recarregar a página não perde)
+  const CAMPOS = ['nome', 'doc', 'tel', 'mail', 'end', 'val', 'vend', 'obs'];
+  let salvo = {};
+  try { salvo = JSON.parse(sessionStorage.getItem('mtf_orc_cli') || '{}'); } catch (e) {}
+  if (!salvo.nome && dados && dados.cliente) { salvo.nome = dados.cliente.nome; salvo.tel = salvo.tel || dados.cliente.tel; }
+  CAMPOS.forEach(k => { const el = document.getElementById('f-' + k); if (salvo[k] != null) el.value = salvo[k]; el.addEventListener('input', desenha); });
+
+  function desenha() {
+    const v = {}; CAMPOS.forEach(k => v[k] = document.getElementById('f-' + k).value.trim());
+    try { sessionStorage.setItem('mtf_orc_cli', JSON.stringify(v)); } catch (e) {}
+
+    const cli = [['Cliente', v.nome], ['CPF/CNPJ', v.doc], ['Telefone', v.tel], ['E-mail', v.mail], ['Endereço', v.end]]
+      .filter(x => x[1]).map(x => `<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('');
+    const boxCli = document.getElementById('d-cli');
+    boxCli.innerHTML = cli; boxCli.style.display = cli ? 'block' : 'none';
+
+    const dias = Math.max(1, Math.min(90, parseInt(v.val) || 7));
+    const ate = new Date(); ate.setDate(ate.getDate() + dias);
+    document.getElementById('d-val').textContent = 'Válido até ' + ate.toLocaleDateString('pt-BR');
+
+    const obs = document.getElementById('d-obs');
+    obs.innerHTML = v.obs ? '<b>Observações:</b>\n' + esc(v.obs) : ''; obs.style.display = v.obs ? 'block' : 'none';
+    document.getElementById('d-vend').textContent = v.vend ? 'Atendimento: ' + v.vend : '';
+    document.title = 'Orçamento {{ numero }}' + (v.nome ? ' — ' + v.nome : '') + ' — MTF';
+  }
+
+  function desenhaItens() {
+    const box = document.getElementById('d-itens');
+    if (!dados || !dados.itens || !dados.itens.length) {
+      box.innerHTML = '<div class="vazio">Nenhum item. Volte ao carrinho, monte o pedido e toque em “Orçamento em PDF”.</div>';
+      return;
+    }
+    const linhas = dados.itens.map((i, n) => `
+      <tr>
+        <td class="c">${n + 1}</td>
+        <td>${esc(i.nome)}${i.p2 ? `<br><small>${esc(i.p2)}</small>` : ''}</td>
+        <td class="c">${qtyF(i.qtd)} ${esc(i.un || 'un')}</td>
+        <td class="n">${brl(i.preco)}</td>
+        <td class="n">${brl(i.preco * i.qtd)}</td>
+      </tr>`).join('');
+    let tot = `<div><span>Subtotal</span><span>${brl(dados.subtotal)}</span></div>`;
+    if (dados.p2 > 0) tot += `<div class="desc"><span>Promoção 2ª unidade</span><span>− ${brl(dados.p2)}</span></div>`;
+    if (dados.desc_pct > 0) tot += `<div class="desc"><span>Desconto (${String(+dados.desc_pct).replace('.', ',')}%)</span><span>− ${brl(dados.desc_valor)}</span></div>`;
+    if (dados.frete) {
+      tot += `<div><span>Entrega (${esc(dados.frete.label)})</span><span>${brl(dados.frete.preco)}</span></div>`;
+      tot += `<div class="final"><span>Total</span><span>${brl(dados.total + dados.frete.preco)}</span></div>`;
+    } else {
+      tot += `<div class="final"><span>Total</span><span>${brl(dados.total)}</span></div>`;
+    }
+    box.innerHTML = `<table class="itens">
+      <thead><tr><th class="c">#</th><th>Produto</th><th class="c">Qtd</th><th class="n">Preço unit.</th><th class="n">Total</th></tr></thead>
+      <tbody>${linhas}</tbody></table><div class="tot">${tot}</div>`;
+    if (dados.frete) {
+      document.querySelector('.cond').innerHTML = document.querySelector('.cond').innerHTML
+        .replace('Retirada na loja ou entrega no Rio de Janeiro (frete à parte, calculado no fechamento do pedido).',
+                 'Entrega: ' + esc(dados.frete.endereco || '') + ' — valor do frete cotado hoje, pode variar.');
+    }
+  }
+
+  function salvarPdf() { desenha(); window.print(); }
+  // no celular a folha A4 (794 px) fica reduzida na tela para caber; no PDF sai no tamanho certo
+  function ajustaTela() {
+    const s = Math.min(1, (window.innerWidth - 12) / 794);
+    document.getElementById('folha').style.zoom = s < 1 ? s.toFixed(3) : '';
+  }
+  window.addEventListener('resize', ajustaTela); ajustaTela();
+  desenhaItens(); desenha();
+</script>
+</body>
+</html>
