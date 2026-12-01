@@ -3090,6 +3090,11 @@ async def product_feed():
 
     items = []
     seen = set()
+    # campanha "Brasil" só com produto a partir deste preço (R$); muda pela variável no Railway sem deploy
+    try:
+        FEED_BRASIL_MIN = float(os.environ.get("FEED_BRASIL_MIN_PRECO", "80"))
+    except ValueError:
+        FEED_BRASIL_MIN = 80.0
 
     for r in rows:
         name = (r.get("name") or "").strip()
@@ -3163,13 +3168,15 @@ async def product_feed():
 
         # frete no Google: peso da caixa + rótulo (so_rio / leve / medio / pesado) -> tabelas do Merchant Center
         ship_tag = ""
+        preco_final = float(r["promo_price"] if r.get("on_promo") and r.get("promo_price") else price)
         try:
             import correios
             rotulo, peso = correios.rotulo_envio(dict(r, **envio_extra.get(r.get("id"), {})))
             ship_tag = (f"\n    <g:shipping_weight>{peso:.2f} kg</g:shipping_weight>"
                         f"\n    <g:shipping_label>{rotulo}</g:shipping_label>"
                         # para separar campanhas no Google Ads: custom_label_0 = so_rio | brasil
-                        f"\n    <g:custom_label_0>{'so_rio' if rotulo == 'so_rio' else 'brasil'}</g:custom_label_0>"
+                        # (barato demais vai como so_rio: o frete para longe passa do preço e ninguém compra)
+                        f"\n    <g:custom_label_0>{'brasil' if rotulo != 'so_rio' and preco_final >= FEED_BRASIL_MIN else 'so_rio'}</g:custom_label_0>"
                         f"\n    <g:custom_label_1>{rotulo}</g:custom_label_1>")
         except Exception:
             pass
