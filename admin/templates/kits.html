@@ -102,6 +102,15 @@
         {% if editing and editing.show_on_site %}checked{% endif %}> 🌐 Mostrar no site (página inicial)</label>
       <label class="ed-check"><input type="checkbox" name="car_only" value="1"
         {% if editing and editing.car_only %}checked{% endif %}> 🚗 Só entrega de carro (não cabe na moto)</label>
+      <label style="margin-top:12px;">📮 Caixa do kit embalado (Correios/transportadora, outros estados)</label>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+        {% macro _v(x) %}{% if editing and editing[x] %}{{ ('%g' % editing[x]) | replace('.', ',') }}{% endif %}{% endmacro %}
+        <input name="ship_peso" inputmode="decimal" value="{{ _v('ship_peso') }}" placeholder="Peso kg" autocomplete="off">
+        <input name="ship_comp" inputmode="decimal" value="{{ _v('ship_comp') }}" placeholder="Compr. cm" autocomplete="off">
+        <input name="ship_larg" inputmode="decimal" value="{{ _v('ship_larg') }}" placeholder="Larg. cm" autocomplete="off">
+        <input name="ship_alt" inputmode="decimal" value="{{ _v('ship_alt') }}" placeholder="Alt. cm" autocomplete="off">
+      </div>
+      <div style="font-size:.8rem;color:#64748b;margin-top:2px;">Preenchendo as 4 medidas, o kit vai inteiro numa caixa para outros estados e entra no Google Shopping para todo o Brasil. Vazio = só Rio.</div>
       <label for="k-desc" style="margin-top:12px;">Texto para o site (opcional)</label>
       <input id="k-desc" name="description" maxlength="300" value="{{ (editing.description or '') if editing else '' }}"
              placeholder="Ex.: Tudo para instalar um split 9.000–12.000 BTU até 3 m">
@@ -113,6 +122,14 @@
       {% endif %}
       <input id="k-banner" name="banner" type="file" accept="image/*">
       <div style="font-size:.8rem;color:#64748b;margin-top:2px;">Arte pronta (ex.: 1536×1024). No site ela aparece no lugar do cartão com a lista. Vazio = mantém o atual.</div>
+
+      <label for="k-feedimg" style="margin-top:12px;">🛍 Foto para o Google Shopping (opcional)</label>
+      {% if editing and editing.feed_image %}
+      <div style="margin:4px 0 6px;"><img src="{{ editing.feed_image }}" alt="" style="max-width:160px;border-radius:8px;border:1px solid #e2e8f0;display:block;">
+        <label class="ed-check" style="margin-top:4px;"><input type="checkbox" name="remover_feed_image" value="1"> Remover foto</label></div>
+      {% endif %}
+      <input id="k-feedimg" name="feed_image" type="file" accept="image/*">
+      <div style="font-size:.8rem;color:#64748b;margin-top:2px;">Foto real do kit, fundo claro, <b>sem texto, preço ou selo por cima</b> (o Google recusa). Quadrada, de 800×800 para cima. Vazio = usa o banner.</div>
 
       <div class="btns" style="margin-top:16px;">
         <button class="btn-primary" type="submit">Salvar kit</button>
@@ -136,6 +153,7 @@
         {% if k.show_on_site %}<span class="kit-badge" style="background:#eff6ff;color:#1e40af;">🌐 no site</span>{% endif %}
         {% if k.car_only %}<span class="kit-badge gray">🚗 só carro</span>{% endif %}
         {% if k.banner %}<span class="kit-badge" style="background:#f0fdf4;color:#166534;">🖼 banner</span>{% endif %}
+        {% if k.ship_peso and k.ship_comp and k.ship_larg and k.ship_alt %}<span class="kit-badge" style="background:#fefce8;color:#854d0e;">📮 envia Brasil</span>{% endif %}
         {% if k.show_on_site and k.active %}
         <div style="margin-top:6px;font-size:.82rem;">🔗 <a href="{{ site_url }}/kit/{{ k.id }}" target="_blank" rel="noopener">{{ site_url }}/kit/{{ k.id }}</a>
           <button type="button" style="margin-left:6px;font-size:.78rem;padding:2px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;"

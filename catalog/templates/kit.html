@@ -109,6 +109,7 @@
         <div class="kp-badges">
           <span>🏪 Retirada grátis na loja</span>
           <span>{% if kit.car_only %}🚗 Entrega de carro no Rio{% else %}🛵 Entrega no Rio no mesmo dia{% endif %}</span>
+          {% if kit.ship %}<span>📦 Enviamos para todo o Brasil</span>{% endif %}
           {% if kit.gift_value >= 0.01 %}<span>🎁 Com brinde</span>{% endif %}
         </div>
         <div class="kp-btns">

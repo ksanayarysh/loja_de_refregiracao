@@ -239,7 +239,7 @@ async def _load_items(raw_items: list) -> tuple[list, float]:
                 "id": -k["id"], "kit_id": k["id"], "unit": "kit",
                 "name": k["name"] if k["name"].lower().startswith("kit") else f"Kit {k['name']}",
                 "price": k["total"], "qty": n, "subtotal": round(k["total"] * n, 2),
-                "kit_name": k["name"], "car_only": k["car_only"],
+                "kit_name": k["name"], "car_only": k["car_only"], "ship": k.get("ship"),
                 # a admin (Registrar venda) transforma em uma venda por produto
                 "components": [{"id": c["id"], "name": c["name"], "unit": c["unit"], "qty": c["qty"],
                                 "line_total": c["line_total"], "is_gift": c["is_gift"]} for c in k["items"]],

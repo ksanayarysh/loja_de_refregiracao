@@ -3196,6 +3196,61 @@ async def product_feed():
   </item>"""
         items.append(item)
 
+    # kits do site (Kit instalação etc.): um item por kit, preço do kit, página /kit/<id>/<slug>.
+    # Com a caixa cadastrada na admin vai por transportadora -> campanha Brasil; sem caixa, só Rio.
+    try:
+        from kits_public import load_site_kits
+        estoque = {r.get("id"): float(r.get("current_stock") or 0) for r in rows}
+        for k in await load_site_kits():
+            img = k.get("feed_image") or k.get("banner") or next((i["image"] for i in k["items"] if i.get("image")), "")
+            if not img or not k.get("total"):
+                continue
+            if ADMIN_URL and img.startswith(ADMIN_URL + "/static/"):
+                img = img[len(ADMIN_URL):]
+            if img.startswith("/static/"):
+                img = f"{base}/img-proxy?src={img}&w=1000"
+            nome = k["name"] if k["name"].lower().startswith("kit") else f"Kit {k['name']}"
+            pagos = [i for i in k["items"] if not i["is_gift"]]
+            brindes = [i for i in k["items"] if i["is_gift"]]
+            def _q(i):
+                q = i["qty"]
+                return f"{q:g} {'m' if i['unit'] == 'm' else 'un'} {i['name']}"
+            desc = (k.get("description") or nome).strip() + "\n\nO kit inclui:\n" + "\n".join("- " + _q(i) for i in pagos)
+            if brindes:
+                desc += "\nBrinde: " + ", ".join(_q(i) for i in brindes)
+            desc += "\nTipo: Kit de instalação."
+            ok = all(estoque.get(i["id"], 0) >= i["qty"] for i in k["items"])
+            cx = k.get("ship")
+            if cx:
+                # caixa grande e leve: os Correios cobram pelo peso cúbico (C×L×A/6000), então vale o maior
+                peso = max(cx["peso"], cx["comp"] * cx["larg"] * cx["alt"] / 6000)
+                rot = "leve" if peso <= 1 and max(cx["comp"], cx["larg"], cx["alt"]) <= 40 else (
+                      "medio" if peso <= 5 else "pesado")
+            else:
+                rot, peso = "so_rio", 5.0
+            lab0 = "brasil" if rot != "so_rio" and k["total"] >= FEED_BRASIL_MIN else "so_rio"
+            link_kit = f"{base}/kit/{k['id']}/{k['slug']}"
+            items.append(f"""
+  <item>
+    <g:id>kit-{k['id']}</g:id>
+    <g:title>{escape(nome)}</g:title>
+    <g:description>{escape(desc[:5000])}</g:description>
+    <g:link>{escape(link_kit)}</g:link>
+    <g:image_link>{escape(img)}</g:image_link>
+    <g:price>{k['total']:.2f} BRL</g:price>
+    <g:availability>{'in stock' if ok else 'out of stock'}</g:availability>
+    <g:condition>new</g:condition>
+    <g:brand>M.T.F Refrigeração</g:brand>
+    <g:identifier_exists>no</g:identifier_exists>
+    <g:product_type>Ar condicionado &gt; Kit de instalação</g:product_type>
+    <g:shipping_weight>{peso:.2f} kg</g:shipping_weight>
+    <g:shipping_label>{rot}</g:shipping_label>
+    <g:custom_label_0>{lab0}</g:custom_label_0>
+    <g:custom_label_1>{rot}</g:custom_label_1>
+  </item>""")
+    except Exception:
+        _blog_log.exception("feed: falha ao incluir kits")
+
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>

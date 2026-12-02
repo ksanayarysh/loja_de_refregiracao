@@ -188,7 +188,14 @@ def _linhas(items: list) -> list:
     """Itens do checkout (_load_items) -> [(produto, qty)]; kit abre nos componentes."""
     out = []
     for it in items:
-        if it.get("components"):
+        cx = it.get("ship")
+        if it.get("kit_id") and cx:
+            # kit com caixa cadastrada na admin: vai inteiro numa caixa só (os tubos soltos não iriam)
+            out.append(({"id": -int(it["kit_id"]), "name": it.get("name"), "unit": "un",
+                         "price": float(it.get("price") or 0), "ship_bloq": False,
+                         "ship_peso": cx["peso"], "ship_comp": cx["comp"],
+                         "ship_larg": cx["larg"], "ship_alt": cx["alt"]}, float(it.get("qty") or 1)))
+        elif it.get("components"):
             n = float(it.get("qty") or 1)
             for c in it["components"]:
                 q = float(c.get("qty") or 0) * n

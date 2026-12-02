@@ -71,6 +71,12 @@ async def _ensure_tables():
         await conn.execute(text("ALTER TABLE kits ADD COLUMN IF NOT EXISTS car_only BOOLEAN NOT NULL DEFAULT FALSE"))
         # banner (arte pronta do kit): no site aparece no lugar do cartão com lista
         await conn.execute(text("ALTER TABLE kits ADD COLUMN IF NOT EXISTS banner TEXT"))
+        # caixa do kit já embalado (Correios/transportadora): com as 4 medidas o kit vai inteiro numa caixa
+        # para outros estados; sem elas o kit não vai por transportadora (só Rio)
+        # foto do kit para o Google Shopping (sem texto/preço por cima; o banner fica só no site)
+        await conn.execute(text("ALTER TABLE kits ADD COLUMN IF NOT EXISTS feed_image TEXT"))
+        for col in ("ship_peso", "ship_comp", "ship_larg", "ship_alt"):
+            await conn.execute(text(f"ALTER TABLE kits ADD COLUMN IF NOT EXISTS {col} NUMERIC(8,2)"))
     _ready = True
 
 
@@ -216,10 +222,25 @@ async def kits_save(
     items_json: str = Form("[]"),
     banner: UploadFile = File(None),
     remover_banner: str = Form(""),
+    feed_image: UploadFile = File(None),
+    remover_feed_image: str = Form(""),
+    ship_peso: str = Form(""),
+    ship_comp: str = Form(""),
+    ship_larg: str = Form(""),
+    ship_alt: str = Form(""),
     _=Depends(basic_auth),
 ):
     await _ensure_tables()
+    def _num(v):
+        v = (v or "").strip().replace(",", ".")
+        try:
+            x = float(v)
+            return x if x > 0 else None
+        except ValueError:
+            return None
+    caixa = {"sp": _num(ship_peso), "sc": _num(ship_comp), "sl": _num(ship_larg), "sa": _num(ship_alt)}
     novo_banner = await _salvar_banner(banner)
+    nova_foto = await _salvar_banner(feed_image)
     name = name.strip()[:160]
     fixed = None
     pct = Decimal(0)
@@ -261,8 +282,13 @@ async def kits_save(
             ), {"n": name, "d": pct, "f": fixed, "a": bool(active), "s": bool(show_on_site),
                 "c": bool(car_only), "ds": description.strip()[:300] or None, "id": kid})
             await conn.execute(text("DELETE FROM kit_items WHERE kit_id = :id"), {"id": kid})
+            await conn.execute(text(
+                "UPDATE kits SET ship_peso = :sp, ship_comp = :sc, ship_larg = :sl, ship_alt = :sa WHERE id = :id"
+            ), {**caixa, "id": kid})
             if novo_banner or remover_banner:
                 await conn.execute(text("UPDATE kits SET banner = :b WHERE id = :id"), {"b": novo_banner, "id": kid})
+            if nova_foto or remover_feed_image:
+                await conn.execute(text("UPDATE kits SET feed_image = :f WHERE id = :id"), {"f": nova_foto, "id": kid})
         else:
             kid = (await conn.execute(text(
                 "INSERT INTO kits (name, discount_percent, fixed_price, active, show_on_site, car_only, description) "
@@ -271,6 +297,11 @@ async def kits_save(
                 "c": bool(car_only), "ds": description.strip()[:300] or None})).scalar()
             if novo_banner:
                 await conn.execute(text("UPDATE kits SET banner = :b WHERE id = :id"), {"b": novo_banner, "id": kid})
+            if nova_foto:
+                await conn.execute(text("UPDATE kits SET feed_image = :f WHERE id = :id"), {"f": nova_foto, "id": kid})
+            await conn.execute(text(
+                "UPDATE kits SET ship_peso = :sp, ship_comp = :sc, ship_larg = :sl, ship_alt = :sa WHERE id = :id"
+            ), {**caixa, "id": kid})
         for pid, q, gift in items:
             await conn.execute(text(
                 "INSERT INTO kit_items (kit_id, product_id, qty, is_gift) VALUES (:k, :p, :q, :g)"

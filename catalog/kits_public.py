@@ -122,7 +122,12 @@ async def load_site_kits(kit_ids: list[int] | None = None) -> list[dict]:
             "id": k["id"], "name": _nice_name(k["name"]), "description": k["description"] or "",
             "slug": slugify(k["name"]),
             "car_only": bool(k["car_only"]),
+            # caixa do kit embalado (admin): com as 4 medidas o kit vai por transportadora numa caixa só
+            "ship": ({"peso": float(k["ship_peso"]), "comp": float(k["ship_comp"]),
+                      "larg": float(k["ship_larg"]), "alt": float(k["ship_alt"])}
+                     if all(k.get(c) for c in ("ship_peso", "ship_comp", "ship_larg", "ship_alt")) else None),
             "banner": (admin + k["banner"]) if (k.get("banner") or "").startswith("/static/") else (k.get("banner") or ""),
+            "feed_image": (admin + k["feed_image"]) if (k.get("feed_image") or "").startswith("/static/") else (k.get("feed_image") or ""),
             "full_total": float(full + gift_value),      # quanto custaria tudo separado (com brindes)
             "total": float(total),
             "save": float(full + gift_value - total),
