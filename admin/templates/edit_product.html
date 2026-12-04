@@ -134,6 +134,8 @@
 
         <label for="cost_price">Preço de custo (R$){% if product.cost_estimado %} <span title="Calculado pela média da categoria (script estimar_custos). Digite o custo real quando souber." style="font-size:.72rem;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:6px;padding:1px 6px;">estimado</span>{% endif %}</label>
         <input id="cost_price" name="cost_price" inputmode="decimal" value="{{ '%.2f'|format(product.cost_price or 0) }}" placeholder="Ex.: 20,00">
+        <input type="hidden" name="cost_confirmado" id="cost_confirmado" value="">
+        <script>document.getElementById('cost_price').addEventListener('input',function(){document.getElementById('cost_confirmado').value='1';});</script>
         <div class="hint" id="margin-hint"></div>
 
         <label for="promo_price">Preço promocional (R$) — opcional</label>

@@ -110,7 +110,7 @@ async def stock_create(
         # Atualiza cost_price no produto se informado na entrada
         if cost_d is not None and movement_type in ("entrada", "saldo_inicial"):
             await conn.execute(
-                text("UPDATE products SET cost_price = :cost WHERE id = :id"),
+                text("UPDATE products SET cost_price = :cost, cost_estimado = FALSE WHERE id = :id"),
                 {"cost": cost_d, "id": product_id}
             )
         # Se não informou custo agora, tenta pegar o último custo conhecido dos movimentos
@@ -124,7 +124,7 @@ async def stock_create(
             last = last_cost.scalar()
             if last:
                 await conn.execute(
-                    text("UPDATE products SET cost_price = :cost WHERE id = :id"),
+                    text("UPDATE products SET cost_price = :cost, cost_estimado = FALSE WHERE id = :id"),
                     {"cost": last, "id": product_id}
                 )
         products_res = await conn.execute(text("SELECT id, name, unit, cost_price FROM products WHERE active=TRUE ORDER BY name"))
@@ -419,7 +419,7 @@ async def stock_edit_save(
         )
         if cost_d is not None and movement_type in ("entrada", "saldo_inicial"):
             await conn.execute(
-                text("UPDATE products SET cost_price = :cost WHERE id = :id"),
+                text("UPDATE products SET cost_price = :cost, cost_estimado = FALSE WHERE id = :id"),
                 {"cost": cost_d, "id": product_id}
             )
         elif cost_d is None and movement_type in ("entrada", "saldo_inicial"):
@@ -432,7 +432,7 @@ async def stock_edit_save(
             last = last_cost.scalar()
             if last:
                 await conn.execute(
-                    text("UPDATE products SET cost_price = :cost WHERE id = :id"),
+                    text("UPDATE products SET cost_price = :cost, cost_estimado = FALSE WHERE id = :id"),
                     {"cost": last, "id": product_id}
                 )
     return RedirectResponse("/stock/history?edited=1", status_code=303)

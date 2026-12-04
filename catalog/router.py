@@ -3056,6 +3056,7 @@ _TIPOS = [
     (("mangueira",),                                             "Mangueira"),
     (("gaxeta", "borracha"),                                     "Gaxeta"),
     (("motor",),                                                 "Motor"),
+    (("nitrogênio", "nitrogenio"),                               "Nitrogênio"),
 ]
 
 
@@ -3221,7 +3222,15 @@ async def product_feed():
             desc = (k.get("description") or nome).strip() + "\n\nO kit inclui:\n" + "\n".join("- " + _q(i) for i in pagos)
             if brindes:
                 desc += "\nBrinde: " + ", ".join(_q(i) for i in brindes)
-            desc += "\nTipo: Kit de instalação."
+            # tipo do kit pelo nome: "Kit instalação" -> Kit de instalação; senão o tipo das peças
+            # (sensor -> "Kit de sensor de temperatura NTC", nitrogênio -> "Kit de nitrogênio")
+            if "instala" in nome.lower():
+                tipo_kit, ptype_kit = "Kit de instalação", "Ar condicionado > Kit de instalação"
+            else:
+                t = _tipo_produto(nome) or next((_tipo_produto(i["name"]) for i in pagos if _tipo_produto(i["name"])), "")
+                tipo_kit = (t if t.lower().startswith("kit") else f"Kit de {t[0].lower() + t[1:]}") if t else "Kit de peças para refrigeração"
+                ptype_kit = f"Kits > {tipo_kit}"
+            desc += f"\nTipo: {tipo_kit}."
             ok = all(estoque.get(i["id"], 0) >= i["qty"] for i in k["items"])
             cx = k.get("ship")
             if cx:
@@ -3245,7 +3254,7 @@ async def product_feed():
     <g:condition>new</g:condition>
     <g:brand>M.T.F Refrigeração</g:brand>
     <g:identifier_exists>no</g:identifier_exists>
-    <g:product_type>Ar condicionado &gt; Kit de instalação</g:product_type>
+    <g:product_type>{escape(ptype_kit)}</g:product_type>
     <g:shipping_weight>{peso:.2f} kg</g:shipping_weight>
     <g:shipping_label>{rot}</g:shipping_label>
     <g:custom_label_0>{lab0}</g:custom_label_0>

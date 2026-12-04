@@ -327,6 +327,7 @@ async def update_product(
     sem_frete_gratis: str = Form(""),
     image: UploadFile = File(None),
     remove_image: str = Form(""),
+    cost_confirmado: str = Form(""),
     _=Depends(basic_auth),
 ):
     def _num(v):
@@ -384,7 +385,8 @@ async def update_product(
         cur = await conn.execute(text("SELECT image, sale_price, cost_price FROM products WHERE id=:id"), {"id": product_id})
         cur_row   = cur.mappings().first() or {}
         # custo mudou na mão -> deixa de ser estimado
-        custo_mudou = Decimal(str(cur_row.get("cost_price") or 0)) != Decimal(str(cost or 0))
+        custo_mudou = (Decimal(str(cur_row.get("cost_price") or 0)) != Decimal(str(cost or 0))
+                       or cost_confirmado == "1")  # digitou o custo (mesmo igual ao estimado)
         cur_image = cur_row.get("image")
         cur_price = cur_row.get("sale_price")
 
