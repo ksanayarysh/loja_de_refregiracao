@@ -1251,6 +1251,10 @@ async def product_views_limpar(_=Depends(basic_auth)):
                OR COALESCE(user_agent, '') ~* :bot
                OR COALESCE(ip, '') ~ :dc
                OR (COALESCE(lang, '') <> '' AND lang NOT ILIKE '%pt%')
+               OR (ip, (viewed_at AT TIME ZONE 'America/Sao_Paulo')::date) IN (
+                    -- robô disfarçado de navegador: mesmo IP com mais de 30 produtos diferentes no dia
+                    SELECT ip, (viewed_at AT TIME ZONE 'America/Sao_Paulo')::date FROM product_views
+                    GROUP BY 1, 2 HAVING COUNT(DISTINCT product_id) > 30)
         """), {"bot": _BOT_RE_PY, "dc": _DC_RE_PY})).rowcount
     return RedirectResponse(f"/reports/product-views?days=90&limpos={n}", status_code=303)
 

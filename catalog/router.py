@@ -272,11 +272,25 @@ def _is_bot(ua: str) -> bool:
         return True
     return any(p in u for p in _BOT_UA_PATTERNS)
 
+_ip_dia: dict = {}
+ROBO_PRODUTOS_DIA = 30    # mais que isso de produtos diferentes no dia pelo mesmo IP = robô
+
 async def _track_product_view(product_id: int, slug: str, ip: str, ua: str, lang: str = ""):
     import time
     if ip in _EXCLUDED_IPS:
         return
     if _is_bot(ua) or _is_datacenter(ip):
+        return
+    if not (lang or "").strip():          # navegador de verdade sempre manda o idioma; robô disfarçado não
+        return
+    # robô disfarçado de navegador: o mesmo IP abrindo dezenas de produtos no dia (pessoa não faz isso)
+    dia = time.strftime("%Y-%m-%d")
+    vistos = _ip_dia.setdefault((ip, dia), set())
+    vistos.add(slug)
+    if len(_ip_dia) > 5000:
+        for k in [k for k in _ip_dia if k[1] != dia]:
+            _ip_dia.pop(k, None)
+    if len(vistos) > ROBO_PRODUTOS_DIA:
         return
     key = (ip, slug)
     if time.time() - _view_cache.get(key, 0) < 3600:
