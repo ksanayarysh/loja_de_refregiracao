@@ -1339,7 +1339,25 @@ async def product_page(request: Request, slug: str):
         car_only = False
     sem_fg = await tem_sem_frete_gratis([product["id"]])
 
+    # kits na página da peça: os kits que levam esta peça; tubo de cobre, esponjoso e suporte
+    # sem kit próprio mostram os kits de instalação (e o "monte o seu kit")
+    prod_kits, mostra_monte = [], False
+    try:
+        nm = (product.get("name") or "").lower() + " " + (product.get("category_name") or "").lower()
+        peca_inst = any(w in nm for w in ("tubo de cobre", "esponjoso", "suporte"))
+        from kits_public import load_site_kits
+        kits = await load_site_kits()
+        prod_kits = [k for k in kits if any(i["id"] == product["id"] and not i["is_gift"] for i in k["items"])]
+        if not prod_kits and peca_inst:
+            prod_kits = [k for k in kits if "instala" in k["name"].lower()]
+        prod_kits = prod_kits[:4]
+        mostra_monte = peca_inst
+    except Exception:
+        prod_kits = []
+
     return templates.TemplateResponse("product.html", {
+        "prod_kits":     prod_kits,
+        "mostra_monte":  mostra_monte,
         "request":       request,
         "product":       product,
         "car_only":      car_only,

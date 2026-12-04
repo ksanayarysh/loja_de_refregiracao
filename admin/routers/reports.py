@@ -1347,7 +1347,7 @@ async def interesse_report(request: Request, period: str = Query("today"), _=Dep
         acoes = await q("""
             SELECT ip, created_at AS t, ev, msg FROM checkout_eventos
             WHERE ip = ANY(:ips) AND created_at >= :t0 AND created_at < :t1
-              AND ev IN ('clique', 'erro', 'whatsapp')""", p)    # o frete já vem do frete_log
+              AND ev IN ('clique', 'erro', 'whatsapp', 'ml')""", p)    # o frete já vem do frete_log
 
         por_ip = {ip: {"ip": ip, "linhas": [], "src": "", "device": "", "pago": False, "pedido": False,
                        "checkout": False, "carrinho": False, "whats": False, "frete": False} for ip in ips}
@@ -1439,6 +1439,9 @@ async def interesse_report(request: Request, period: str = Query("today"), _=Dep
             elif r["ev"] == "whatsapp":
                 pe["whats"] = True
                 pe["linhas"].append((_to_brt(r["t"], BRT), "💬", "no checkout, foi para o WhatsApp"))
+            elif r["ev"] == "ml":
+                pe["ml"] = True
+                pe["linhas"].append((_to_brt(r["t"], BRT), "🟡", f"foi para o Mercado Livre ({r['msg'] or 'kit'})"))
         for r in pedidos:
             pe = por_ip.get(r["ip"])
             if not pe:
@@ -1478,6 +1481,8 @@ async def interesse_report(request: Request, period: str = Query("today"), _=Dep
                 pe["resultado"], pe["cor"] = "🛒 Clicou em comprar e saiu antes do checkout", "bad"
             if pe["whats"] and not pe["pago"]:
                 pe["resultado"] += " · 💬 foi para o WhatsApp"
+            if pe.get("ml") and not pe["pago"]:
+                pe["resultado"] += " · 🟡 foi para o Mercado Livre"
             pessoas.append(pe)
 
     resumo = {
@@ -1564,8 +1569,8 @@ async def abandonados_report(request: Request, dias: int = Query(7), _=Depends(b
     except Exception:
         nao_pagos = 0
     from datetime import timedelta as _td
-    ICONE = {"frete": "🚚", "frete_erro": "❌", "clique": "👆", "erro": "⚠️", "whatsapp": "💬"}
-    NOME = {"frete": "frete", "frete_erro": "erro no frete", "clique": "tocou em Pagar", "erro": "erro mostrado", "whatsapp": "foi pro WhatsApp"}
+    ICONE = {"frete": "🚚", "frete_erro": "❌", "clique": "👆", "erro": "⚠️", "whatsapp": "💬", "ml": "🟡"}
+    NOME = {"frete": "frete", "frete_erro": "erro no frete", "clique": "tocou em Pagar", "erro": "erro mostrado", "whatsapp": "foi pro WhatsApp", "ml": "foi pro Mercado Livre"}
     resumo = {"total": 0, "com_dados": 0, "clicou": 0, "erro": 0, "viu_frete": 0, "whatsapp": 0}
     erros_cont: dict = {}
     leads = []

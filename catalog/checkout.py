@@ -1204,7 +1204,7 @@ async def checkout_lead(request: Request):
 # ── o que a pessoa fez no checkout (frete visto, toque em Pagar, erro mostrado, WhatsApp) ──
 # Vai para Relatórios → Checkouts abandonados, para entender onde o cliente desiste.
 _ev_ok = False
-_EV_TIPOS = {"frete", "frete_erro", "clique", "erro", "whatsapp"}
+_EV_TIPOS = {"frete", "frete_erro", "clique", "erro", "whatsapp", "ml"}
 
 
 async def _ensure_eventos_table():
@@ -1245,6 +1245,12 @@ async def checkout_evento(request: Request):
                  "m": str(body.get("msg") or "")[:240] or None})
     except Exception:
         _blog_log.exception("checkout: falha ao gravar evento")
+    if ev == "ml":   # foi para o kit no Mercado Livre (frete caro para outro estado)
+        import asyncio
+        from html import escape as _esc
+        asyncio.ensure_future(_send_tg(
+            "🟡 <b>Cliente foi para o Mercado Livre</b> pelo checkout\n"
+            + _esc(str(body.get("msg") or "")[:240])))
     return JSONResponse({"ok": True})
 
 
