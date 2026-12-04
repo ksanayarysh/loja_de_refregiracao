@@ -69,8 +69,8 @@
       padding:24px 20px 80px;
       display:grid;
       grid-template-columns:1fr 1fr;
-      grid-template-areas:"img info" "desc info";
-      grid-template-rows:auto 1fr;
+      grid-template-areas:"img info" "kits info" "desc info";
+      grid-template-rows:auto auto 1fr;
       column-gap:40px;
       row-gap:24px;
       align-items:start;
@@ -78,6 +78,23 @@
 
     .product-img-wrap{grid-area:img;position:relative;}
     .product-info{grid-area:info;}
+    .prod-kits{grid-area:kits;display:flex;flex-direction:column;gap:8px;min-width:0;}
+    .prod-kits.pk-mob{display:none;margin:4px 0;}
+    .pk-title{font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);}
+    .pk-card{display:flex;align-items:center;gap:12px;padding:10px;background:#fff;border:1.5px solid var(--accent);border-radius:12px;text-decoration:none;color:inherit;box-shadow:0 4px 14px rgba(226,20,74,.10);}
+    .pk-card:hover{box-shadow:0 6px 20px rgba(226,20,74,.18);}
+    .pk-img{width:86px;height:58px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f3f4f6;}
+    .pk-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+    .pk-name{font-weight:800;font-size:.9rem;line-height:1.25;}
+    .pk-old{font-size:.74rem;color:var(--muted);text-decoration:line-through;}
+    .pk-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+    .pk-price{font-family:"DM Mono",monospace;font-weight:700;font-size:1.05rem;color:var(--accent);}
+    .pk-save{font-size:.7rem;font-weight:800;color:#fff;background:#16a34a;border-radius:6px;padding:1px 6px;}
+    .pk-go{flex-shrink:0;background:var(--accent);color:#fff;font-weight:800;font-size:.8rem;padding:8px 10px;border-radius:9px;white-space:nowrap;}
+    .pk-monte{background:linear-gradient(135deg,#0a2a6b,#0b4fb3);border:none;color:#fff;}
+    .pk-monte .pk-name b{color:#ffd400;}
+    .pk-monte .pk-s{font-size:.78rem;opacity:.9;}
+    .pk-monte .pk-go{background:#ffd400;color:#0a2a6b;}
     .product-desc{grid-area:desc;display:flex;flex-direction:column;gap:14px;min-width:0;}
     .product-desc-title{font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--border);}
     .product-desc-text{font-size:.95rem;line-height:1.6;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere;}
@@ -360,6 +377,8 @@
         padding:12px 16px 80px;
       }
       .product-img,.product-img-ph{padding:12px;max-height:180px;}
+      .prod-kits.pk-desk{display:none;}
+      .prod-kits.pk-mob{display:flex;}
       /* compra visível na primeira tela */
       .product-info{gap:12px;}
       .product-unit{display:none;}
@@ -651,6 +670,31 @@
 {% set wa_orc_msg = "Olá! Gostaria de solicitar um orçamento: " + product.name + " (" + product.unit + "). Quantidade: " %}
 {% set wa_msg = "Olá! Tenho interesse no produto: " + product.name + " (" + product.unit + ")" + (". Preço: R$ " + ('%.2f'|format(product.price)|replace('.', ',')) if product.sale_price else "") + ". Está disponível?" %}
 
+{% macro kits_box(cls) %}
+  <div class="prod-kits {{ cls }}">
+    <div class="pk-title">🧰 {% if mostra_monte %}Vai instalar? Leve o kit com desconto{% else %}Esta peça também vem em kit{% endif %}</div>
+    {% for k in prod_kits %}
+    <a class="pk-card" href="/kit/{{ k.id }}/{{ k.slug }}">
+      {% set kimg = k.banner or (k["items"]|selectattr("image")|map(attribute="image")|first) %}
+      {% if kimg %}<img class="pk-img" src="{{ kimg | imgurl(240) }}" alt="{{ k.name }}" loading="lazy">{% endif %}
+      <div class="pk-body">
+        <div class="pk-name">{{ k.name }}</div>
+        {% if k.save >= 0.01 %}<div class="pk-old">Separado: R$ {{ ("%.2f"|format(k.full_total))|replace(".", ",") }}</div>{% endif %}
+        <div class="pk-row"><span class="pk-price">R$ {{ ("%.2f"|format(k.total))|replace(".", ",") }}</span>
+          {% if k.save >= 1 %}<span class="pk-save">−R$ {{ ("%.2f"|format(k.save))|replace(".", ",") }}</span>{% endif %}</div>
+      </div>
+      <span class="pk-go">Ver kit →</span>
+    </a>
+    {% endfor %}
+    {% if mostra_monte %}
+    <a class="pk-card pk-monte" href="/calculadora-instalacao">
+      <div class="pk-body"><div class="pk-name">Quer montar o seu kit <b>com desconto?</b></div>
+        <div class="pk-s">Escolha a distância e as medidas — o desconto entra na hora.</div></div>
+      <span class="pk-go">Montar →</span>
+    </a>
+    {% endif %}
+  </div>
+{% endmacro %}
 <div class="product-page">
   <div class="product-img-wrap">
     {% if product.on_promo %}<span class="promo-sticker">Promoção</span>{% endif %}
@@ -798,6 +842,7 @@
         <div class="reserva-msg" id="rs-msg"></div>
         <div class="reserva-note">📍 Av. Brasil, 6818 – Bonsucesso · seg. a sáb., 8h30–18h · Usamos seu WhatsApp só para falar sobre esta reserva.</div>
       </div>
+      {% if prod_kits or mostra_monte %}{{ kits_box("pk-mob") }}{% endif %}
       <a class="wa-seller-btn wa-track"
          href="https://wa.me/{{ wa_number }}?text={{ wa_orc_msg | urlencode }}"
          target="_blank" rel="noopener"
@@ -864,6 +909,8 @@
     </div>
   </div>
 
+{% if prod_kits or mostra_monte %}{{ kits_box("pk-desk") }}{% endif %}
+
   <div class="product-desc">
     <h2 class="product-desc-title">Descrição</h2>
     {% if product.description %}
@@ -915,63 +962,6 @@
     </p>
   </div>
 </section>
-{% endif %}
-
-{% if prod_kits or mostra_monte %}
-<style>
-  .ck-wrap{max-width:900px;margin:0 auto 22px;padding:0 20px;}
-  .ck-title{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
-  .ck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px;}
-  .ck-card{display:flex;flex-direction:column;background:var(--surface,#fff);border:1.5px solid var(--border);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;position:relative;transition:border-color .15s,box-shadow .15s;}
-  .ck-card:hover{border-color:var(--accent);box-shadow:0 6px 20px rgba(14,124,153,.12);}
-  .ck-card img.ck-banner{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;}
-  .ck-thumbs{display:flex;gap:6px;padding:14px 14px 0;flex-wrap:nowrap;overflow:hidden;}
-  .ck-thumbs img{width:48px;height:48px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--border);flex-shrink:0;}
-  .ck-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;}
-  .ck-name{font-weight:800;font-size:.98rem;line-height:1.3;}
-  .ck-row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;}
-  .ck-old{font-size:.78rem;color:var(--muted);text-decoration:line-through;}
-  .ck-price{font-family:'DM Mono',monospace;font-weight:700;font-size:1.3rem;color:var(--accent);line-height:1.1;}
-  .ck-btn{background:var(--accent);color:#fff;font-weight:800;font-size:.85rem;padding:9px 14px;border-radius:10px;white-space:nowrap;}
-  .ck-save{position:absolute;top:10px;right:10px;background:var(--accent);color:#fff;font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;}
-  .ck-monte{background:radial-gradient(circle at 85% 15%,#2f8cff 0,transparent 45%),linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);color:#fff;border:none;justify-content:center;gap:8px;padding:20px;min-height:160px;}
-  .ck-monte .ck-name{font-size:1.2rem;font-weight:900;}
-  .ck-monte .ck-name b{color:#ffd400;}
-  .ck-monte .ck-s{font-size:.88rem;opacity:.92;}
-  .ck-monte .ck-btn{align-self:flex-start;background:#ffd400;color:#0a2a6b;margin-top:6px;}
-</style>
-<div class="ck-wrap">
-  <div class="ck-title">🧰 {% if mostra_monte %}Vai instalar? Leve o kit com desconto{% else %}Esta peça também vem em kit{% endif %}</div>
-  <div class="ck-grid">
-  {% for k in prod_kits %}
-    <a class="ck-card" href="/kit/{{ k.id }}/{{ k.slug }}">
-      {% if k.banner %}
-      <img class="ck-banner" src="{{ k.banner | imgurl(640) }}" alt="{{ k.name }}" loading="lazy">
-      {% else %}
-      {% if k.save >= 1 %}<span class="ck-save">Economize R$ {{ ("%.2f"|format(k.save))|replace(".", ",") }}</span>{% endif %}
-      <div class="ck-thumbs">{% for i in k["items"][:6] %}{% if i.image %}<img src="{{ i.image | imgurl(96) }}" alt="{{ i.name }}" loading="lazy">{% endif %}{% endfor %}</div>
-      {% endif %}
-      <div class="ck-body">
-        <div class="ck-name">{{ k.name }}</div>
-        <div class="ck-row">
-          <div>
-            {% if k.save >= 0.01 %}<div class="ck-old">Separado: R$ {{ ("%.2f"|format(k.full_total))|replace(".", ",") }}</div>{% endif %}
-            <div class="ck-price">R$ {{ ("%.2f"|format(k.total))|replace(".", ",") }}</div>
-          </div>
-          <span class="ck-btn">Ver kit →</span>
-        </div>
-      </div>
-    </a>
-  {% endfor %}
-  {% if mostra_monte %}
-    <a class="ck-card ck-monte" href="/calculadora-instalacao">
-      <div class="ck-name">Quer montar o seu kit <b>com desconto?</b></div>
-      <div class="ck-s">Escolha a distância e as medidas do seu ar-condicionado — o desconto de kit entra na hora.</div>
-      <span class="ck-btn">Montar meu kit →</span>
-    </a>
-  {% endif %}
-  </div>
-</div>
 {% endif %}
 
 {% if related %}
