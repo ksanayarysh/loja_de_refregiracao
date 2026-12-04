@@ -1286,8 +1286,24 @@ async def favicon_ico():
     return _Redirect("/static/favicon.png", status_code=301)
 
 
+_PRODUTO_PARA_KIT = {
+    "kit-instalacao-split-inverter": ("instala", "1/2"),   # kit pronto antigo 12000-18000 -> Kit 02 (1/4 e 1/2)
+}
+
 @router.get("/product/{slug}", response_class=HTMLResponse)
 async def product_page(request: Request, slug: str):
+    # produtos antigos que viraram kit nosso -> página do kit (301). Chave: começo do slug; valor: o que
+    # o nome do kit precisa conter. Pode desativar o produto antigo no admin: o endereço continua indo pro kit.
+    for antigo, marcas in _PRODUTO_PARA_KIT.items():
+        if slug.startswith(antigo):
+            try:
+                from kits_public import load_site_kits
+                for k in await load_site_kits():
+                    nm = k["name"].lower()
+                    if all(m in nm for m in marcas):
+                        return _Redirect(f"/kit/{k['id']}/{k['slug']}", status_code=301)
+            except Exception:
+                pass
     async with engine.connect() as conn:
         rows = await _get_products_cached(conn)
 
