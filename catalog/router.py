@@ -1407,6 +1407,9 @@ def _tipo_placa(nome: str) -> str:
 
 @router.get("/category/{cat_slug}", response_class=HTMLResponse)
 async def category_page(request: Request, cat_slug: str):
+    # robô que monta link com valor vazio de JavaScript (/category/null, /undefined): manda para o catálogo
+    if cat_slug.strip().lower() in ("null", "undefined", "none", "nan", ""):
+        return RedirectResponse("/catalogo", status_code=301)
     async with engine.connect() as conn:
         rows = await _get_products_cached(conn)
 
