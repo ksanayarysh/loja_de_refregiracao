@@ -134,10 +134,17 @@
               <span>Promoção 2ª unidade:</span>
               <span id="p2-display">− R$ 0,00</span>
             </div>
+            <div class="subtotal-row" id="kitdesc-row" style="display:none;color:#15803d;font-weight:700;">
+              <span>Desconto do kit (já no preço):</span>
+              <span id="kitdesc-display">− R$ 0,00</span>
+            </div>
             <div class="discount-row">
               <label for="discount_percent">Desconto (%)</label>
               <input class="discount-input" type="number" id="discount_percent" name="discount_percent"
                      min="0" max="100" step="0.01" value="0" oninput="updateTotal()">
+            </div>
+            <div id="kitdesc-warn" style="display:none;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:.85rem;font-weight:700;">
+              ⚠️ Os itens de KIT já estão com o desconto do kit. Este % entra <u>por cima</u> dele.
             </div>
             <div class="total-row">
               <span class="total-label">Total:</span>
@@ -291,7 +298,7 @@
     tbody.innerHTML = cart.map((item, idx) => `
       <tr id="row-${idx}">
         <td><strong>${item.name}</strong>${item.kit ? '<span class="cart-kit">KIT</span>' : ''}<br><small style="color:#888">${item.unit}</small><div class="p2-note" id="p2-${idx}">${p2Nota(item)}</div></td>
-        <td class="price">${fmt(item.price)}</td>
+        <td class="price">${item.cheio > item.price + 0.004 ? `<s style="color:#9ca3af;font-size:.8em">${fmt(item.cheio)}</s><br>` : ''}${fmt(item.price)}</td>
         <td>
           <input class="qty-input" type="number" value="${item.qty}" min="0.001" step="any"
             onchange="updateQty(${idx}, this.value)">
@@ -328,6 +335,12 @@
   function renderCartRows() { cart.forEach((it, idx) => { const n = document.getElementById(`p2-${idx}`); if (n) n.innerHTML = p2Nota(it); }); }
 
   function updateTotal() {
+    // desconto do kit já embutido no preço dos itens (cheio = preço normal)
+    const kitDesc = cart.reduce((t, i) => t + (i.cheio > i.price ? (i.cheio - i.price) * i.qty : 0), 0);
+    const kr = document.getElementById('kitdesc-row');
+    if (kr) { kr.style.display = kitDesc >= 0.01 ? 'flex' : 'none'; document.getElementById('kitdesc-display').textContent = '− ' + fmt(kitDesc); }
+    const kw = document.getElementById('kitdesc-warn');
+    if (kw) kw.style.display = (kitDesc >= 0.01 && getDiscountPct() > 0) ? 'block' : 'none';
     const subtotal = getSubtotal();
     const total = getDiscountedTotal();
     const p2 = getP2();

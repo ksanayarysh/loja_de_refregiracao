@@ -222,9 +222,11 @@
     for (const it of items) {
       const qty = Math.round(it.qty * n * 1000) / 1000;
       const price = it.qty ? it.line_total / it.qty : 0;            // preço unitário com o desconto do kit (brinde = 0)
-      const same = cart.find(c => c.id === it.product_id && Math.abs(c.price - price) < 0.0001);
+      const same = cart.find(c => c.id === it.product_id && c.kit && Math.abs(c.price - price) < 0.0001);
       if (same) same.qty = Math.round((same.qty + qty) * 1000) / 1000;
-      else cart.push({ id: it.product_id, name: it.name, price: price, unit: it.unit, qty: qty });
+      // kit: true + cheio (preço normal) -> o checkout mostra o desconto do kit já aplicado
+      else cart.push({ id: it.product_id, name: it.name + (it.is_gift ? ' (brinde)' : ''), price: price, unit: it.unit, qty: qty,
+                       kit: true, cheio: it.price });
     }
     localStorage.setItem('mtf_cart', JSON.stringify(cart));
     location.href = '/checkout';

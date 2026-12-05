@@ -161,7 +161,7 @@
     linhas.forEach(l => {
       const ex = cart.find(i => i.id === l.id && !!i.kit === l.kit && Math.abs(i.price - l.price) < 0.005);
       if (ex) ex.qty = kiR(ex.qty + l.qty);
-      else cart.push({id: l.id, name: l.name + (l.gift ? ' (brinde)' : ''), price: l.price, qty: l.qty, unit: l.unit, ...(l.kit ? {kit: true} : {})});
+      else cart.push({id: l.id, name: l.name + (l.gift ? ' (brinde)' : ''), price: l.price, qty: l.qty, unit: l.unit, ...(l.kit ? {kit: true, cheio: l.cheio} : {})});
     });
     localStorage.setItem('mtf_cart', JSON.stringify(cart));
     location.href = '/checkout';
