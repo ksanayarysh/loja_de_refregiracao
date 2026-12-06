@@ -2872,23 +2872,55 @@ async def track_search(request: Request):
                                    {"q": query, "p": page, "n": n, "ip": _client_ip(request)})
         except Exception:
             _blog_log.exception("busca: falha ao gravar")
+        # aviso no Telegram: espera a pessoa terminar de digitar (quem digita devagar mandava
+        # um aviso por letra). Junta as buscas do mesmo IP e avisa só 20 s depois da última.
+        ip = _client_ip(request)
+        pend = _busca_pend.setdefault(ip, {"qs": [], "tok": 0})
+        pend["qs"].append(query)
+        pend["tok"] += 1
+        pend["last"] = (query, page, n, body.get("nomes"))
+        asyncio.ensure_future(_aviso_busca(ip, pend["tok"]))
+        return JSONResponse({"ok": True})
+    except Exception:
+        return JSONResponse({"ok": False})
+
+
+_busca_pend: dict = {}
+BUSCA_ESPERA_S = 20
+
+
+async def _aviso_busca(ip: str, tok: int):
+    await asyncio.sleep(BUSCA_ESPERA_S)
+    pend = _busca_pend.get(ip)
+    if not pend or pend["tok"] != tok:          # digitou de novo: o aviso fica para a próxima
+        return
+    _busca_pend.pop(ip, None)
+    try:
+        query, page, n, nomes_raw = pend["last"]
+        # buscas anteriores que não são só o começo da seguinte ("maq", "maqui"... somem)
+        qs = pend["qs"]
+        outras = []
+        for i, q in enumerate(qs[:-1]):
+            seg = qs[i + 1].lower()
+            if not seg.startswith(q.lower()) and q.lower() not in [o.lower() for o in outras] and q.lower() != query.lower():
+                outras.append(q)
         import html as _html
         query = _html.escape(query)
         now_str = datetime.now(BRT).strftime('%d/%m %H:%M')
         page_label = {"inicio": "🏠 Início", "produto": "📦 Página de produto"}.get(page, "📋 Catálogo")
         achou = ("" if n is None else ("\n⚠️ <b>Nenhum produto encontrado</b>" if n == 0 else f"\nResultados: {n}"))
         # o que apareceu na tela (até 5); com 0 resultados são as sugestões "talvez você quis dizer"
-        nomes = [str(x)[:80] for x in (body.get("nomes") or []) if x][:5] if isinstance(body.get("nomes"), list) else []
+        nomes = [str(x)[:80] for x in (nomes_raw or []) if x][:5] if isinstance(nomes_raw, list) else []
         mostrou = ""
         if nomes:
             titulo = "Sugeriu (parecidos)" if n == 0 else "Mostrou"
             mostrou = f"\n{titulo}:\n" + "\n".join("• " + _html.escape(x) for x in nomes)
             if n and n > len(nomes):
                 mostrou += f"\n… e mais {n - len(nomes)}"
-        await _send_tg(f"🔍 <b>Busca no site</b>\nPágina: {page_label}\nBusca: <b>{query}</b>{achou}{mostrou}\nHorário: {now_str}")
-        return JSONResponse({"ok": True})
+        antes = ("\nAntes buscou: " + ", ".join(_html.escape(o) for o in outras[-5:])) if outras else ""
+        await _send_tg(f"🔍 <b>Busca no site</b>\nPágina: {page_label}\nBusca: <b>{query}</b>{achou}{mostrou}{antes}\nHorário: {now_str}")
     except Exception:
-        return JSONResponse({"ok": False})
+        _blog_log.exception("aviso busca falhou")
 
 
 _kit_montar_cache: dict = {}
