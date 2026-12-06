@@ -446,6 +446,7 @@ async def _ensure_visits_table():
                 visited_at TIMESTAMPTZ DEFAULT NOW()
             )
         """))
+        await conn.execute(text("ALTER TABLE site_visits ADD COLUMN IF NOT EXISTS lang VARCHAR(60)"))
 
 @router.post("/api/track/visit")
 async def track_visit(request: Request):
@@ -466,6 +467,10 @@ async def track_visit(request: Request):
         # robôs (Google, Meta/Facebook, nuvens): nem grava nem avisa
         if _is_bot(ua) or _is_datacenter(ip):
             return JSONResponse({"ok": True, "skip": "bot"})
+        # navegador de verdade sempre manda o idioma (Accept-Language); robô disfarçado não
+        lang = request.headers.get("accept-language", "")[:60]
+        if not lang.strip():
+            return JSONResponse({"ok": True, "skip": "bot"})
 
         # 1 visita por IP por DIA de Brasília (antes eram 24 h corridas: quem veio ontem às 19h
         # e voltou hoje às 10h não contava hoje)
@@ -480,10 +485,10 @@ async def track_visit(request: Request):
         await _ensure_visits_table()
         async with engine.begin() as conn:
             await conn.execute(text("""
-                INSERT INTO site_visits (ip, page, referrer, user_agent, visited_at)
-                VALUES (:ip, :page, :referrer, :ua, :now)
+                INSERT INTO site_visits (ip, page, referrer, user_agent, visited_at, lang)
+                VALUES (:ip, :page, :referrer, :ua, :now, :lang)
             """), {"ip": ip, "page": page, "referrer": referrer,
-                   "ua": ua, "now": now})
+                   "ua": ua, "now": now, "lang": lang})
 
         # Определяем источник
         source = "direto"
@@ -552,7 +557,10 @@ async def _send_daily_digest():
                 vis = (await conn.execute(text(f"""
                     SELECT COUNT(DISTINCT ip),
                            COUNT(DISTINCT ip) FILTER (WHERE COALESCE(referrer, '') = '')
-                    FROM site_visits WHERE {dia('visited_at')}"""))).first()
+                    FROM site_visits WHERE {dia('visited_at')}
+                      -- robô disfarçado: o mesmo IP abriu dezenas de produtos diferentes hoje
+                      AND ip NOT IN (SELECT ip FROM product_views WHERE {dia('viewed_at')}
+                                     GROUP BY ip HAVING COUNT(DISTINCT slug) >= {ROBO_PRODUTOS_DIA})"""))).first()
                 wa_today = await conn.execute(text(
                     f"SELECT COUNT(*) FROM catalog_clicks WHERE {dia_utc('clicked_at')} AND product_name != 'Telefone'"
                 ))
