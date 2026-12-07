@@ -380,6 +380,7 @@
     .promo-sticker{position:absolute;top:8px;left:8px;z-index:2;background:var(--accent);color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:6px;line-height:1.3;box-shadow:0 2px 6px rgba(226,20,74,.3);}
     .prod-price-old{display:block;font-family:'DM Sans',sans-serif;font-size:.74rem;font-weight:400;color:var(--muted);text-decoration:line-through;line-height:1.2;}
 
+    .kit-tag{display:inline-block;align-self:flex-start;margin-top:2px;font-size:.66rem;font-weight:800;color:#0a2a6b;background:#fff4c2;border:1px solid #ffd400;border-radius:6px;padding:1px 6px;line-height:1.35;}
     .prod-card-body {
       padding: 10px 10px 8px;
       display: flex;
@@ -687,6 +688,7 @@
         <div class="prod-card-body">
           <div class="prod-name">{{ p.name }}</div>
           <div class="prod-unit">{{ p.unit }}</div>
+          {% if kit_ids and p.id in kit_ids %}<span class="kit-tag">🧰 Também em kit</span>{% endif %}
           {% if p.sale_price %}
           <div class="prod-price">
             {% if p.on_promo %}<span class="prod-price-old">R$ {{ ("%.2f"|format(p.sale_price))|replace(".", ",") }}</span>{% endif %}
@@ -1049,7 +1051,7 @@ async function filterProducts() {
           ${img}
           <div style="flex:1;min-width:0;">
             <div style="font-weight:600;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}${tag}</div>
-            <div style="font-size:.76rem;color:var(--muted);margin-top:2px;">${p.category} · ${p.unit}</div>
+            <div style="font-size:.76rem;color:var(--muted);margin-top:2px;">${p.category} · ${p.unit}${typeof mtfKitTag==='function'?mtfKitTag(p):''}</div>
           </div>
           ${price}
         </a>${cartBtn}

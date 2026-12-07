@@ -133,6 +133,7 @@
 
     .prod-img{width:100%;height:100%;object-fit:contain;padding:8px;}
     .prod-img-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.5rem;}
+    .kit-tag{display:inline-block;align-self:flex-start;margin-top:2px;font-size:.66rem;font-weight:800;color:#0a2a6b;background:#fff4c2;border:1px solid #ffd400;border-radius:6px;padding:1px 6px;line-height:1.35;}
     .prod-card-body{padding:10px 10px 6px;display:flex;flex-direction:column;gap:4px;flex:1;}
     .prod-name{font-weight:600;font-size:.88rem;color:var(--text);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
     .prod-name a{text-decoration:none;color:inherit;}
@@ -432,6 +433,7 @@
       <div class="prod-card-body">
         <div class="prod-name">{{ p.name }}</div>
         <div class="prod-unit">{{ p.unit }}</div>
+          {% if kit_ids and p.id in kit_ids %}<span class="kit-tag">🧰 Também em kit</span>{% endif %}
         {% if p.sale_price %}
         <div class="prod-price">{% if p.on_promo %}<span class="prod-price-old">R$ {{ ("%.2f"|format(p.sale_price))|replace(".", ",") }}</span>{% endif %}R$ {{ ("%.2f"|format(p.price))|replace(".", ",") }}{% if p.unit == 'kg' %}<span class="prod-price-unit">/kg</span>{% endif %}</div>
         {% else %}

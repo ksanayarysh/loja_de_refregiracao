@@ -175,6 +175,21 @@ async def _get_products_cached(conn) -> list:
     asyncio.ensure_future(_remember_slugs(rows))   # histórico de URLs (não bloqueia a página)
     return rows
 
+# ids dos produtos que estão em algum kit do site (plaquinha "Também em kit" nos cards e na busca)
+_kit_ids_cache: dict = {"ts": 0.0, "ids": set()}
+
+async def _kit_product_ids() -> set:
+    if _time.time() - _kit_ids_cache["ts"] < _CACHE_TTL:
+        return _kit_ids_cache["ids"]
+    try:
+        from kits_public import load_site_kits
+        kits = await load_site_kits()
+        ids = {i["id"] for k in kits for i in k["items"] if not i.get("is_gift")}
+    except Exception:
+        ids = _kit_ids_cache["ids"]
+    _kit_ids_cache.update(ts=_time.time(), ids=ids)
+    return ids
+
 def _invalidate_cache():
     global _products_cache_ts
     _products_cache_ts = 0
@@ -1549,7 +1564,9 @@ async def category_page(request: Request, cat_slug: str):
     all_cats = list(dict.fromkeys(r["category_name"] for r in rows))
     cat_slugs_map = {cat: slugify(cat) for cat in all_cats}
 
+    kit_ids = await _kit_product_ids()
     return templates.TemplateResponse("category.html", {
+        "kit_ids":       kit_ids,
         "request":       request,
         "category":      matched_cat,
         "cat_slug":      cat_slug,
@@ -1631,7 +1648,9 @@ async def catalogo_page(request: Request):
         default=str
     ))
 
+    kit_ids = await _kit_product_ids()
     return templates.TemplateResponse("catalogo.html", {
+        "kit_ids":        kit_ids,
         "request":        request,
         "groups":         clean["groups"],
         "total":          total,
@@ -2793,6 +2812,7 @@ async def diagnostico_proxy(request: Request):
 async def catalog_api():
     async with engine.connect() as conn:
         rows = await _get_products_cached(conn)
+    kit_ids = await _kit_product_ids()
     return [
         {
             "id":          r["id"],
@@ -2807,6 +2827,7 @@ async def catalog_api():
             "image":       r["image"],
             "description": r["description"],
             "in_stock":    (float(r.get("current_stock") or 0) > 0),
+            "in_kit":      r["id"] in kit_ids,
         }
         for r in rows
     ]
