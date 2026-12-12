@@ -1,0 +1,120 @@
+{% extends '_base_admin.html' %}
+{% block title %}Pediram e não tinha — M.T.F{% endblock %}
+{% block extra_styles %}
+    .card{background:#fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:20px;margin-bottom:16px;}
+    h1{font-size:1.4rem;margin-bottom:4px;color:#111;}
+    h2{font-size:1.05rem;margin-bottom:10px;color:#111;}
+    .subtitle{font-size:.88rem;color:#888;margin-bottom:14px;line-height:1.4;}
+    .ok-banner{background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46;padding:10px 14px;border-radius:8px;font-weight:800;margin-bottom:14px;}
+    .f-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:bisque;padding:14px;border-radius:10px;}
+    .f-grid .full{grid-column:1/-1;}
+    .f-grid label{font-size:.78rem;font-weight:800;color:#555;display:block;margin-bottom:3px;}
+    .f-grid input,.f-grid select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid #ccc;font-size:.95rem;font-family:inherit;background:#fff;box-sizing:border-box;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 16px;border-radius:8px;background:#E2144A;color:#fff;text-decoration:none;font-weight:800;border:none;cursor:pointer;font-size:.95rem;font-family:inherit;}
+    .periodos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+    .periodos a{padding:6px 11px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111;font-weight:700;font-size:.82rem;text-decoration:none;}
+    .periodos a.on{background:#111827;color:#fff;border-color:#111827;}
+    .rk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #f0f0f0;}
+    .rk:last-child{border-bottom:none;}
+    .rk-n{min-width:38px;height:38px;border-radius:10px;background:#111827;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:1.05rem;}
+    .rk-n.hot{background:#E2144A;}
+    .rk-nome{font-weight:800;color:#111;}
+    .rk-meta{font-size:.8rem;color:#777;margin-top:2px;line-height:1.35;}
+    .tag{display:inline-block;font-size:.72rem;font-weight:800;border-radius:6px;padding:2px 7px;margin-right:4px;}
+    .tag.cat{background:#ecfdf5;color:#065f46;}
+    .tag.tipo{background:#f3f4f6;color:#374151;}
+    .row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:.88rem;}
+    .row .info{flex:1;min-width:0;}
+    .row .dt{color:#888;font-size:.75rem;font-family:monospace;}
+    .del-btn{padding:5px 8px;border-radius:6px;background:#fff;border:1px solid #fca5a5;color:#dc2626;font-size:.8rem;cursor:pointer;font-family:inherit;}
+    .empty{padding:20px;text-align:center;color:#aaa;}
+    @media(max-width:600px){.f-grid{grid-template-columns:1fr;}}
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h1>❓ Pediram e não tinha</h1>
+  <p class="subtitle">Anote aqui cada peça que o cliente pediu e a loja não tinha (balcão, WhatsApp, telefone). Os códigos mais pedidos aparecem no ranking: é isso que vale a pena ter em estoque.</p>
+  {% if added %}<div class="ok-banner">✅ Anotado.</div>{% endif %}
+
+  <form method="post" action="/faltas/add" autocomplete="off">
+    <div class="f-grid">
+      <div class="full">
+        <label>Peça *</label>
+        <input name="peca" required placeholder="Ex.: placa de potência geladeira" list="pecas-dl">
+        <datalist id="pecas-dl">
+          {% for g in ranking[:40] %}<option value="{{ g.peca }}">{% endfor %}
+        </datalist>
+      </div>
+      <div>
+        <label>Código da peça</label>
+        <input name="codigo" placeholder="Ex.: W11123831" autocapitalize="characters">
+      </div>
+      <div>
+        <label>Aparelho / modelo</label>
+        <input name="aparelho" placeholder="Ex.: Brastemp BRM55">
+      </div>
+      <div>
+        <label>Tipo</label>
+        <select name="tipo">
+          <option value="">—</option>
+          {% for t in tipos %}<option>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Telefone do cliente (opcional)</label>
+        <input name="telefone" inputmode="tel" placeholder="para avisar quando chegar">
+      </div>
+      <div class="full">
+        <label>Obs.</label>
+        <input name="note" placeholder="Ex.: queria pra hoje; achou caro no ML…">
+      </div>
+      <div class="full"><button class="btn" type="submit" style="width:100%">+ Anotar</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>📊 Mais pedidos</h2>
+  <div class="periodos">
+    {% for d, lbl in [(7,'7 dias'),(30,'30 dias'),(90,'90 dias'),(365,'1 ano')] %}
+      <a href="/faltas?dias={{ d }}" class="{{ 'on' if dias == d }}">{{ lbl }}</a>
+    {% endfor %}
+  </div>
+  {% if not ranking %}
+    <div class="empty">Nada anotado nesse período ainda.</div>
+  {% else %}
+    {% for g in ranking %}
+      <div class="rk">
+        <div class="rk-n {{ 'hot' if g.n >= 3 }}">{{ g.n }}×</div>
+        <div>
+          <div class="rk-nome">{{ g.peca }}{% if g.codigo %} · {{ g.codigo }}{% endif %}</div>
+          <div class="rk-meta">
+            {% if g.tipo %}<span class="tag tipo">{{ g.tipo }}</span>{% endif %}
+            {% if g.no_catalogo %}<span class="tag cat">já no catálogo: {{ g.no_catalogo.name[:50] }}</span>{% endif %}
+            {% if g.aparelhos %}{{ g.aparelhos[:4] | join(', ') }}{% if g.aparelhos|length > 4 %}…{% endif %} · {% endif %}
+            último pedido {{ g.ultimo.strftime('%d/%m') }}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>🗒 Anotações ({{ rows|length }})</h2>
+  {% for r in rows %}
+    <div class="row">
+      <div class="info">
+        <div><b>{{ r.peca }}</b>{% if r.codigo %} · {{ r.codigo }}{% endif %}{% if r.aparelho %} — {{ r.aparelho }}{% endif %}</div>
+        <div class="dt">{{ r.created_at.strftime('%d/%m %H:%M') }}{% if r.tipo %} · {{ r.tipo }}{% endif %}{% if r.telefone %} · 📞 {{ r.telefone }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</div>
+      </div>
+      <form method="post" action="/faltas/{{ r.id }}/delete" onsubmit="return confirm('Apagar esta anotação?')" style="margin:0">
+        <button class="del-btn" type="submit">🗑</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="empty">Sem anotações.</div>
+  {% endfor %}
+</div>
+{% endblock %}

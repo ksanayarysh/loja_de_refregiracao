@@ -18,6 +18,7 @@ from routers.kits import router as kits_router
 from routers.tecnicos import router as tecnicos_router
 from routers.reservas import router as reservas_router
 from routers.cartazes import router as cartazes_router
+from routers.faltas import router as faltas_router
 try:   # se o arquivo não subir, a admin continua no ar (só sem o Lalamove do balcão)
     from routers.lalamove_balcao import router as lalamove_balcao_router
 except ImportError:
@@ -53,6 +54,7 @@ app.include_router(purchases_history_router)
 app.include_router(kit_discount_router)
 app.include_router(kits_router)
 app.include_router(cartazes_router)
+app.include_router(faltas_router)
 if lalamove_balcao_router:
     app.include_router(lalamove_balcao_router)
 
