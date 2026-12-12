@@ -311,6 +311,28 @@ async def _track_product_view(product_id: int, slug: str, ip: str, ua: str, lang
     if time.time() - _view_cache.get(key, 0) < 3600:
         return
     _view_cache[key] = time.time()
+    # leitor do blog (veio da busca grátis) abriu um produto: esse vale um aviso
+    bk = (ip, datetime.now(BRT).strftime("%Y-%m-%d"))
+    if bk in _blog_leitor and bk not in _blog_avisado:
+        _blog_avisado.add(bk)
+        nome = slug
+        try:
+            async with engine.connect() as conn:
+                r = (await conn.execute(text("SELECT name FROM products WHERE id = :id"), {"id": product_id})).first()
+                if r and r[0]:
+                    nome = r[0]
+        except Exception:
+            pass
+        try:
+            await _send_tg(
+                f"📖➡️🛒 <b>Leitor do blog abriu um produto!</b>\n"
+                f"Artigo: <b>{_blog_leitor[bk]}</b>\n"
+                f"Produto: <b>{nome}</b>\n"
+                f"IP: <code>{ip}</code>\n"
+                f"Horário: {datetime.now(BRT).strftime('%d/%m %H:%M')}"
+            )
+        except Exception:
+            pass
     # Ограничиваем размер кеша
     if len(_view_cache) > 10000:
         oldest = min(_view_cache.keys(), key=lambda k: _view_cache[k])
@@ -328,6 +350,8 @@ async def _track_product_view(product_id: int, slug: str, ip: str, ua: str, lang
 
 # ── VISIT TRACKING ─────────────────────────────────────────────────────────────
 _visit_cache: dict = {}  # (ip, dia BRT) -> 1: uma visita por pessoa por dia
+_blog_leitor: dict = {}   # (ip, dia BRT) -> artigo em que a pessoa entrou (busca grátis do Google)
+_blog_avisado: set = set() # (ip, dia BRT) já avisado que o leitor abriu produto
 _EXCLUDED_IPS = {"177.192.23.188"}  # свои IP — не трекать
 
 
@@ -524,6 +548,14 @@ async def track_visit(request: Request):
             elif "facebook" in referrer or "instagram" in referrer: source = "📘 Facebook/IG"
             elif "whatsapp" in referrer: source = "💬 WhatsApp"
             else: source = f"🔗 {referrer[:40]}"
+
+        # leitor do blog vindo da busca grátis: são muitos e quase nunca compram na hora — não avisa agora;
+        # avisa só se ele abrir um produto (ver _track_product_view). O clique no WhatsApp já avisa sempre.
+        if page.startswith("/blog") and source.startswith("🔍"):
+            if len(_blog_leitor) > 20000:
+                _blog_leitor.clear(); _blog_avisado.clear()
+            _blog_leitor[dia_key] = page
+            return JSONResponse({"ok": True, "skip": "blog"})
 
         # Não notificar visitas diretas (podem ser bots ou a própria equipe)
         if source == "direto":

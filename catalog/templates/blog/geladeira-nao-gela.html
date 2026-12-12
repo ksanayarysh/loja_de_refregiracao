@@ -32,6 +32,75 @@
     <p><strong>Resumo rápido:</strong> em geladeira frost free o frio é produzido no freezer e um ventilador empurra o ar para baixo. Se o <strong>degelo falha</strong>, o gelo fecha essa passagem; se o <strong>ventilador</strong>, o <strong>sensor</strong> ou o <strong>termostato</strong> falham, o ar frio não chega embaixo. Comece verificando se há gelo acumulado no fundo do freezer.</p>
   </div>
 
+  <div class="ship-note">📦 <strong>Enviamos para todo o Brasil</strong> pelos Correios/transportadora — o frete aparece no carrinho. No Rio: retire hoje em Bonsucesso ou receba no mesmo dia.</div>
+
+  <div class="diag" id="diag">
+    <div class="diag-title">🔎 Descubra a causa em 30 segundos</div>
+    <div class="diag-step" data-step="1">
+      <p>O <strong>freezer</strong> está gelando normal?</p>
+      <div class="diag-btns"><button type="button" data-go="2">Sim, o freezer gela</button><button type="button" data-res="nada">Não, nem o freezer gela</button></div>
+    </div>
+    <div class="diag-step" data-step="2" hidden>
+      <p>Tem <strong>gelo acumulado</strong> no fundo do freezer ou na saída de ar?</p>
+      <div class="diag-btns"><button type="button" data-res="degelo">Sim, tem gelo</button><button type="button" data-go="3">Não tem</button></div>
+    </div>
+    <div class="diag-step" data-step="3" hidden>
+      <p>Com o freezer aberto e a geladeira ligada, você <strong>ouve o ventilador</strong> girando?</p>
+      <div class="diag-btns"><button type="button" data-go="4">Sim, gira</button><button type="button" data-res="ventilador">Não ouço / raspa</button></div>
+    </div>
+    <div class="diag-step" data-step="4" hidden>
+      <p>A geladeira tem <strong>painel digital</strong> (temperatura na porta ou no painel)?</p>
+      <div class="diag-btns"><button type="button" data-res="sensor">Sim, é digital</button><button type="button" data-res="termostato">Não, é de botão</button></div>
+    </div>
+    <div class="diag-res" hidden></div>
+    <button type="button" class="diag-reset" hidden>↺ Recomeçar</button>
+  </div>
+  <style>
+    .ship-note{background:#f0f7ff;border:1.5px solid #c6dfff;color:#0b3d7a;border-radius:12px;padding:12px 14px;font-size:.9rem;line-height:1.5;margin:16px 0;}
+    .diag{border:2px solid var(--accent);border-radius:16px;padding:18px;margin:18px 0 8px;background:var(--surface);}
+    .diag-title{font-weight:800;font-size:1.02rem;margin-bottom:10px;}
+    .diag-step p{margin-bottom:10px;}
+    .diag-btns{display:flex;gap:8px;flex-wrap:wrap;}
+    .diag-btns button,.diag-res a{border:1.5px solid var(--accent);background:#fff;color:var(--accent);font-weight:700;border-radius:10px;padding:10px 14px;font-size:.9rem;cursor:pointer;text-decoration:none;display:inline-block;}
+    .diag-btns button:hover{background:var(--accent);color:#fff;}
+    .diag-res p{margin-bottom:12px;}
+    .diag-res .go{background:var(--accent);color:#fff;margin:0 8px 8px 0;}
+    .diag-res .wa{background:var(--wa,#25d366);border-color:var(--wa,#25d366);color:#fff;}
+    .diag-reset{margin-top:8px;background:none;border:none;color:var(--muted);font-size:.85rem;cursor:pointer;padding:0;}
+    @media(max-width:560px){.diag-btns button,.diag-res a{width:100%;text-align:center;}}
+  </style>
+  <script>
+  (function(){
+    var box=document.getElementById('diag'); if(!box) return;
+    var WA='{{ wa_number }}';
+    var R={
+      degelo:['Provável <strong>falha no degelo</strong>: o gelo está bloqueando a passagem do ar frio. As peças mais comuns são a resistência, o bimetal (sensor de degelo) e o timer.','#causa-degelo'],
+      ventilador:['Provável <strong>ventilador (motoventilador) parado</strong>: o freezer gela, mas o ar frio não desce.','#causa-ventilador'],
+      sensor:['Provável <strong>sensor de temperatura</strong> com defeito: a placa “acha” que já está frio.','#causa-sensor'],
+      termostato:['Provável <strong>termostato</strong> desregulado ou com defeito. Antes, confira se o botão não está no mínimo.','#causa-termostato'],
+      nada:['Se <strong>nem o freezer gela</strong>, o problema costuma ser outro: relé/protetor, capacitor, compressor ou gás.','/blog/rele-refrigeracao']
+    };
+    function show(n){box.querySelectorAll('.diag-step').forEach(function(e){e.hidden=e.dataset.step!==String(n)});}
+    box.addEventListener('click',function(ev){
+      var b=ev.target.closest('button'); if(!b) return;
+      if(b.classList.contains('diag-reset')){box.querySelector('.diag-res').hidden=true;b.hidden=true;show(1);return;}
+      if(b.dataset.go){show(b.dataset.go);return;}
+      var k=b.dataset.res; if(!k) return; var r=R[k];
+      box.querySelectorAll('.diag-step').forEach(function(e){e.hidden=true});
+      var msg='Olá! Minha geladeira não gela embaixo. Pelo teste do site pode ser: '+k+'. Posso mandar a foto da etiqueta?';
+      var res=box.querySelector('.diag-res');
+      res.innerHTML='<p>'+r[0]+'</p><a class="go" href="'+r[1]+'">'+(k==='nada'?'Ver artigo sobre relé e compressor →':'Ver as peças e preços ↓')+'</a>'+
+        '<a class="wa wa-track" data-product="Diagnóstico geladeira: '+k+'" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+encodeURIComponent(msg)+'">Confirmar a peça no WhatsApp</a>';
+      res.hidden=false; box.querySelector('.diag-reset').hidden=false;
+      res.querySelector('.wa').addEventListener('click',function(){
+        var p=this.dataset.product; if(typeof gtag!=='undefined')gtag('event','whatsapp_click',{product_name:p});
+        fetch('/api/track/whatsapp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product:p})}).catch(function(){});
+      });
+      if(typeof gtag!=='undefined') gtag('event','diagnostico_geladeira',{resultado:k});
+    });
+  })();
+  </script>
+
   <h2>Sinais de que o problema é esse</h2>
   <ul>
     <li>O freezer está normal, mas a parte de baixo não resfria</li>
@@ -41,7 +110,7 @@
     <li>O motor (compressor) funciona, mas não se ouve o ventilador</li>
   </ul>
 
-  <h2>1. Falha no degelo: gelo bloqueando a passagem de ar</h2>
+  <h2 id="causa-degelo">1. Falha no degelo: gelo bloqueando a passagem de ar</h2>
   <p>É a causa número 1 em geladeira <strong>frost free</strong>. A cada algumas horas a geladeira liga uma resistência para derreter o gelo do evaporador. Se a <strong>resistência de degelo</strong>, o <strong>bimetal (sensor de degelo)</strong> ou o <strong>timer de degelo</strong> falham, o gelo cresce, fecha a saída de ar e o refrigerador para de gelar.</p>
   <p><strong>Como testar:</strong> desligue a geladeira da tomada por 12–24 horas com as portas abertas (coloque panos no chão). Se depois disso ela voltar a gelar embaixo por alguns dias e o problema voltar, o defeito está no sistema de degelo.</p>
   {{ product_group([
@@ -51,14 +120,14 @@
       'timer-de-degelo-eletrolux-220v',
       'timer-degelo-electrolux-tmdj812zb9-110v-original'], 'Degelo') }}
 
-  <h2>2. Sensor de temperatura com defeito</h2>
+  <h2 id="causa-sensor">2. Sensor de temperatura com defeito</h2>
   <p>Nas geladeiras eletrônicas, o sensor (NTC) informa à placa a temperatura interna. Se ele falha, a placa “acha” que já está frio e não manda gelar a parte de baixo. Sintoma típico: geladeira com painel digital que gela pouco ou de forma irregular.</p>
   {{ product_group([
       'sensor-de-temperatura-2-7k-brastemp-w10531315',
       'sensor-de-temperatura-ntc-10k-symphony-para-geladeira-brastemp-consul',
       'sensor-de-degelo-10k-para-geladeira-electrolux'], 'Sensor') }}
 
-  <h2>3. Termostato desregulado ou com defeito</h2>
+  <h2 id="causa-termostato">3. Termostato desregulado ou com defeito</h2>
   <p>Nas geladeiras com botão de regulagem, quem decide quando o motor liga é o <strong>termostato</strong>. Se ele está com defeito, o motor desliga cedo demais e a parte de baixo nunca chega na temperatura certa. Antes de trocar, confira se o botão não foi girado para o mínimo.</p>
   {{ product_group([
       'termostato-geladeira-consul-w11082462-tsv0013-01-original',
@@ -66,14 +135,14 @@
       'termostato-geladeira-electrolux-dc34a-dc33a-dc35a-wdf30a',
       'termostato-electrolux-dc49a-a05441301-41038362'], 'Termostato') }}
 
-  <h2>4. Ventilador (motoventilador) parado</h2>
+  <h2 id="causa-ventilador">4. Ventilador (motoventilador) parado</h2>
   <p>É ele que leva o ar frio do freezer para baixo. Abra o freezer com a geladeira ligada: se não ouvir o ventilador girando (ou ouvir ele raspando no gelo), o motor pode estar queimado ou travado. Nesse caso o freezer gela, mas o refrigerador não.</p>
   {{ product_group([
       'motor-ventilador-brastemp-consul-127v-w11369860-original',
       'motor-ventilador-geladeira-brastemp-consul-w10399715',
       'motor-ventilador-rede-eletrica-electrolux-220v-50-60hz-dc46-dc48-dc49x'], 'Ventilador') }}
 
-  <h2>5. Vedação da porta e uso</h2>
+  <h2 id="causa-vedacao">5. Vedação da porta e uso</h2>
   <p>Borracha da porta ressecada, porta mal fechada ou geladeira muito cheia (bloqueando a saída de ar) também fazem a parte de baixo esquentar. Teste: feche a porta sobre uma folha de papel — se ela sai sem resistência, a borracha não está vedando.</p>
   {{ product_card('borracha-gaxeta-cinza-ilpea-porta-geladeira-freezer-aba-ima-2m', label='Vedação') }}
 
