@@ -128,6 +128,10 @@
           <input type="checkbox" name="sem_frete_gratis" value="1" style="width:18px;height:18px;" {% if product.sem_frete_gratis %}checked{% endif %}>
           🚫 Sem frete grátis (margem pequena)</label>
         <div class="hint">Pedido com este produto não ganha frete grátis (nem acima de R$ 300) — só o desconto normal: a loja paga até metade do frete, limitado à metade do lucro.</div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;">
+          <input type="checkbox" name="sob_encomenda" value="1" style="width:18px;height:18px;" {% if product.sob_encomenda %}checked{% endif %}>
+          📦 Sob encomenda (não temos em estoque)</label>
+        <div class="hint">Com estoque 0, o site mostra "Sob encomenda" em vez de "Esgotado" e um formulário "Quero encomendar": o pedido cai em ❓ Pediram e não tinha e no Telegram. Sem prazo e sem pagamento — a equipe retorna pelo WhatsApp.</div>
 
         <label for="sale_price">Preço de venda (R$)</label>
         <input id="sale_price" name="sale_price" inputmode="decimal" value="{{ '%.2f'|format(product.sale_price or 0) }}">

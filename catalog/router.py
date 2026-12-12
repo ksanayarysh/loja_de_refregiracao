@@ -190,6 +190,25 @@ async def _kit_product_ids() -> set:
     _kit_ids_cache.update(ts=_time.time(), ids=ids)
     return ids
 
+# ids dos produtos marcados "sob encomenda" na admin (sem estoque: a loja busca sob pedido)
+_sob_enc_cache: dict = {"ts": 0.0, "ids": set(), "col": False}
+
+async def _sob_encomenda_ids() -> set:
+    if _time.time() - _sob_enc_cache["ts"] < _CACHE_TTL:
+        return _sob_enc_cache["ids"]
+    try:
+        if not _sob_enc_cache["col"]:   # 1x por processo (ALTER trava a tabela)
+            async with engine.begin() as conn:
+                await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS sob_encomenda BOOLEAN NOT NULL DEFAULT FALSE"))
+            _sob_enc_cache["col"] = True
+        async with engine.connect() as conn:
+            ids = {r[0] for r in await conn.execute(text(
+                "SELECT id FROM products WHERE active = TRUE AND sob_encomenda"))}
+    except Exception:
+        ids = _sob_enc_cache["ids"]
+    _sob_enc_cache.update(ts=_time.time(), ids=ids)
+    return ids
+
 def _invalidate_cache():
     global _products_cache_ts
     _products_cache_ts = 0
@@ -1245,6 +1264,9 @@ def _product_seo(p: dict, cat_slug: str) -> dict:
         else:
             head = f"{name} por {_seo_brl(price)}{per} no Pix."
         head += " Pronta entrega: retire na Av. Brasil (Bonsucesso) ou receba no mesmo dia no RJ."
+    elif p.get("sob_encomenda"):
+        head = (f"{name} sob encomenda na M.T.F Refrigeração (Bonsucesso, RJ). "
+                "Deixe seu WhatsApp e o modelo do aparelho: nossa equipe busca a peça e retorna com preço e prazo.")
     else:
         head = f"{name} na M.T.F Refrigeração, Av. Brasil (Bonsucesso, RJ). Consulte disponibilidade pelo WhatsApp."
     description = _seo_fill(head, text_, SEO_DESC_MAX)
@@ -1261,7 +1283,8 @@ def _product_seo(p: dict, cat_slug: str) -> dict:
         "@type": "Offer",
         "url": url,
         "priceCurrency": "BRL",
-        "availability": "https://schema.org/InStock" if in_stock else "https://schema.org/OutOfStock",
+        "availability": ("https://schema.org/InStock" if in_stock else
+                         "https://schema.org/BackOrder" if p.get("sob_encomenda") else "https://schema.org/OutOfStock"),
         "itemCondition": "https://schema.org/NewCondition",
         "seller": {"@type": "Organization", "name": "M.T.F Refrigeração", "url": SITE_URL + "/"},
         "areaServed": {"@type": "City", "name": "Rio de Janeiro"},
@@ -1404,6 +1427,8 @@ async def product_page(request: Request, slug: str):
                 break
 
     product.update(await _product_ids(product["id"]))
+    product["sob_encomenda"] = (float(product.get("current_stock") or 0) <= 0
+                                and product["id"] in await _sob_encomenda_ids())
     seo = _product_seo(product, slugify(product["category_name"]))
     pix_preco = None
     try:   # preço com desconto do Pix no site (mesma regra do checkout)
@@ -3235,6 +3260,10 @@ async def product_feed():
 
     items = []
     seen = set()
+    sob_ids = await _sob_encomenda_ids()
+    # Google exige data p/ "backorder": usamos +14 dias (estimativa; no site não prometemos prazo)
+    from datetime import timedelta as _td
+    sob_data = (datetime.now(BRT) + _td(days=14)).strftime("%Y-%m-%dT12:00-0300")
     # campanha "Brasil" só com produto a partir deste preço (R$); muda pela variável no Railway sem deploy
     try:
         FEED_BRASIL_MIN = float(os.environ.get("FEED_BRASIL_MIN_PRECO", "80"))
@@ -3260,7 +3289,7 @@ async def product_feed():
             description = f"{description.rstrip()}\nTipo: {tipo}."
         image_url   = r.get("image") or ""
         in_stock    = float(r.get("current_stock") or 0) > 0
-        availability = "in stock" if in_stock else "out of stock"
+        availability = "in stock" if in_stock else ("backorder" if r.get("id") in sob_ids else "out of stock")
         unit        = r.get("unit") or "un"
 
         # Пропускаем товары без цены
@@ -3326,6 +3355,8 @@ async def product_feed():
         except Exception:
             pass
 
+        avail_date_tag = (f"\n    <g:availability_date>{sob_data}</g:availability_date>"
+                          if availability == "backorder" else "")
         item = f"""
   <item>
     <g:id>{escape(product_id)}</g:id>
@@ -3334,7 +3365,7 @@ async def product_feed():
     <g:link>{escape(link)}</g:link>
     <g:image_link>{escape(image_url)}</g:image_link>
     <g:price>{price_str}</g:price>{sale_tag}
-    <g:availability>{availability}</g:availability>
+    <g:availability>{availability}</g:availability>{avail_date_tag}
     <g:condition>new</g:condition>
     <g:brand>{escape(brand)}</g:brand>{ident_tag}{gcat_tag}
     <g:product_type>{escape(category + (" > " + tipo if tipo else ""))}</g:product_type>{ship_tag}{excl_tag}

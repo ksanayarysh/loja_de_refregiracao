@@ -21,7 +21,7 @@
   {% if seo.price %}
   <meta property="product:price:amount" content="{{ seo.price }}">
   <meta property="product:price:currency" content="BRL">
-  <meta property="product:availability" content="{{ 'in stock' if seo.in_stock else 'out of stock' }}">
+  <meta property="product:availability" content="{{ 'in stock' if seo.in_stock else ('backorder' if product.sob_encomenda else 'out of stock') }}">
   {% endif %}
 
   <meta name="twitter:card" content="summary_large_image">
@@ -736,6 +736,13 @@
       {% if envia_br %}<a href="#frete-box" class="entrega-pill" onclick="setTimeout(()=>document.getElementById('frete-cep').focus(),300)">
         📦 <span class="pl-d">Enviamos para todo o Brasil</span><span class="pl-m">Todo o Brasil</span>
       </a>{% endif %}
+      {% elif product.sob_encomenda %}
+      <div style="display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;padding:5px 12px;border-radius:10px;">
+        📦 Sob encomenda
+      </div>
+      <a href="#encomenda-box" style="display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;color:#b45309;background:#fefce8;border:1px solid #fde68a;padding:4px 10px;border-radius:10px;text-decoration:none;">
+        🔎 A gente busca pra você
+      </a>
       {% else %}
       <div style="display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;color:#6b7280;background:#f3f4f6;border:1px solid #d1d5db;padding:5px 12px;border-radius:10px;">
         <svg width="8" height="8" viewBox="0 0 8 8" fill="#9ca3af"><circle cx="4" cy="4" r="4"/></svg>
@@ -864,13 +871,27 @@
     {% elif is_kg and in_stock %}
     <div class="kg-note">⚖️ <strong>Venda por kg só no balcão da loja.</strong> Gás no varejo não é vendido pelo site nem entregue. Traga seu cilindro e retire na hora, ou reserve pelo WhatsApp.</div>
     {% endif %}
+    {% if product.sob_encomenda and not in_stock %}
+    {% set wa_out_msg = "Olá! Quero encomendar: " + product.name + ". Meu aparelho é: " %}
+    <div class="reserva-box" id="encomenda-box" style="display:block">
+      <div class="reserva-tit">📦 <b>Não temos em estoque agora, mas buscamos pra você.</b> Deixe seu WhatsApp e o modelo do aparelho — nossa equipe retorna com preço e prazo. <b>Sem compromisso.</b></div>
+      <input id="ec-ap" class="reserva-in" placeholder="Modelo do aparelho (ex.: Brastemp BRM55FK)" maxlength="120">
+      <div class="reserva-row">
+        <input id="ec-name" class="reserva-in" placeholder="Seu nome" autocomplete="name" maxlength="120">
+        <input id="ec-phone" class="reserva-in" placeholder="WhatsApp com DDD" inputmode="tel" autocomplete="tel" maxlength="16">
+      </div>
+      <button class="reserva-ok" id="ec-btn" type="button" onclick="encomendaEnviar()">Quero encomendar</button>
+      <div class="reserva-msg" id="ec-msg"></div>
+      <div class="reserva-note">Dica: confira o modelo na etiqueta do aparelho (atrás ou dentro da porta). Usamos seu WhatsApp só para falar sobre este pedido.</div>
+    </div>
+    {% endif %}
     <a class="wa-cta wa-track"
        href="https://wa.me/{{ wa_number }}?text={{ (wa_msg if in_stock else wa_out_msg) | urlencode }}"
        target="_blank" rel="noopener"
        data-product="{{ product.name }}"
        style="font-size:1.1rem;padding:18px 24px;{% if not in_stock %}background:#6b7280;box-shadow:none;{% endif %}">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.122 1.532 5.853L.057 23.854a.5.5 0 0 0 .609.61l6.084-1.506A11.955 11.955 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22a10 10 0 0 1-5.195-1.452l-.372-.22-3.862.955.984-3.78-.243-.389A9.96 9.96 0 0 1 2 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
-      {% if in_stock and is_botija %}Comprar com o vendedor{% elif in_stock and is_kg %}Reservar pelo WhatsApp{% elif in_stock %}Comprar pelo WhatsApp{% else %}Consultar disponibilidade{% endif %}
+      {% if in_stock and is_botija %}Comprar com o vendedor{% elif in_stock and is_kg %}Reservar pelo WhatsApp{% elif in_stock %}Comprar pelo WhatsApp{% elif product.sob_encomenda %}Ou fale agora no WhatsApp{% else %}Consultar disponibilidade{% endif %}
     </a>
     {% endif %}
 
@@ -890,7 +911,7 @@
           <div style="font-size:.68rem;color:var(--muted);">Resposta no mesmo dia</div>
         </div>
       </div>
-      {% if not is_kg %}
+      {% if not is_kg and not product.sob_encomenda %}
       <div style="display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;grid-column:1/-1;">
         <span style="font-size:1.1rem;">🛵</span>
         <div>
@@ -944,7 +965,7 @@
       </div>
       <div class="detail-row">
         <span class="detail-label">Disponibilidade</span>
-        {% if seo.in_stock %}<span class="detail-value" style="color:var(--green)">Em estoque</span>{% else %}<span class="detail-value" style="color:var(--muted)">Sob consulta</span>{% endif %}
+        {% if seo.in_stock %}<span class="detail-value" style="color:var(--green)">Em estoque</span>{% elif product.sob_encomenda %}<span class="detail-value" style="color:#1e40af">Sob encomenda</span>{% else %}<span class="detail-value" style="color:var(--muted)">Sob consulta</span>{% endif %}
       </div>
     </div>
   </div>
@@ -1260,6 +1281,28 @@ async function reservaEnviar() {
   } catch (e) {
     msg.innerHTML = '<span style="color:var(--accent);font-weight:700;">' + escHtml(e.message) + '</span>';
     btn.disabled = false; btn.textContent = 'Reservar';
+  }
+}
+
+async function encomendaEnviar() {
+  const btn = document.getElementById('ec-btn'), msg = document.getElementById('ec-msg');
+  if (!btn) return;
+  const name = document.getElementById('ec-name').value.trim(), phone = document.getElementById('ec-phone').value;
+  const aparelho = document.getElementById('ec-ap').value.trim();
+  msg.textContent = ''; btn.disabled = true; btn.textContent = 'Enviando...';
+  try {
+    const r = await fetch('/api/encomenda', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_id: {{ product.id }}, name, phone, aparelho, src: (typeof mtfSrc === 'function' ? mtfSrc() : '') }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Não foi possível enviar agora.');
+    try { const old = JSON.parse(localStorage.getItem('mtf_checkout_dados') || '{}');
+          localStorage.setItem('mtf_checkout_dados', JSON.stringify(Object.assign(old, { name, phone }))); } catch (e) {}
+    document.getElementById('encomenda-box').innerHTML =
+      '<div class="reserva-feito">✅ <b>Pedido recebido!</b> Nossa equipe vai procurar a peça e te chama no WhatsApp com preço e prazo.</div>';
+    if (typeof gtag !== 'undefined') gtag('event', 'encomenda', { product_name: PROD_NOME });
+  } catch (e) {
+    msg.innerHTML = '<span style="color:var(--accent);font-weight:700;">' + escHtml(e.message) + '</span>';
+    btn.disabled = false; btn.textContent = 'Quero encomendar';
   }
 }
 
