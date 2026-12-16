@@ -17,10 +17,17 @@
 
     /* SEARCH RESULTS */
     #search-results { display: none; }
-    .result-item { display: grid; grid-template-columns: 40px 1fr auto auto auto; align-items: center; padding: 8px 0; gap: 12px; border-bottom: 1px solid #eee; }
+    .result-item { display: grid; grid-template-columns: 52px 1fr auto auto auto; align-items: center; padding: 8px 0; gap: 12px; border-bottom: 1px solid #eee; }
     .result-item:last-child { border-bottom: none; }
     .result-item:hover { background: #fafafa; }
-    .result-thumb { width: 36px; height: 36px; object-fit: contain; border-radius: 4px; background: #f5f5f5; }
+    .result-thumb { width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: #f5f5f5; cursor: zoom-in; border: 1px solid #eee; }
+    .result-thumb.vazio { cursor: default; }
+    #foto-modal { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; padding: 16px; }
+    #foto-modal.open { display: flex; }
+    #foto-modal .fm-box { background: #fff; border-radius: 14px; max-width: 560px; width: 100%; max-height: 92vh; overflow: auto; position: relative; }
+    #foto-modal img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; object-fit: contain; }
+    #foto-modal .fm-close { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.6); color: #fff; font-size: 1.1rem; cursor: pointer; }
+    #foto-modal .fm-name { padding: 12px 16px 16px; font-weight: 700; font-size: .95rem; border-top: 1px solid #eee; }
     .result-info { min-width: 0; }
     .result-name { font-size: .92rem; color: #222; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .result-stock { font-size: .75rem; color: #888; margin-top: 2px; }
@@ -520,7 +527,16 @@ async function searchProducts() {
 
       const thumb = document.createElement('img');
       thumb.className = 'result-thumb';
-      thumb.src = p.image_url || '';
+      const foto = p.image_url || p.image || '';
+      if (foto) {
+        thumb.src = foto;
+        thumb.loading = 'lazy';
+        thumb.alt = p.name;
+        thumb.title = 'Ver foto';
+        thumb.addEventListener('click', e => { e.stopPropagation(); abrirFoto(foto, p.name); });
+      } else {
+        thumb.classList.add('vazio');
+      }
       thumb.onerror = function(){ this.style.visibility='hidden'; };
       item.appendChild(thumb);
 
@@ -575,6 +591,26 @@ async function searchProducts() {
   } catch {
     list.innerHTML = '<div class="result-item" style="color:red">Erro ao buscar.</div>';
   }
+}
+
+// Foto ampliada do produto (clique na miniatura da busca)
+function abrirFoto(src, nome) {
+  let m = document.getElementById('foto-modal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'foto-modal';
+    m.innerHTML = '<div class="fm-box"><button type="button" class="fm-close" aria-label="Fechar">✕</button><img alt=""><div class="fm-name"></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('.fm-close')) fecharFoto(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharFoto(); });
+  }
+  m.querySelector('img').src = src;
+  m.querySelector('.fm-name').textContent = nome || '';
+  m.classList.add('open');
+}
+function fecharFoto() {
+  const m = document.getElementById('foto-modal');
+  if (m) m.classList.remove('open');
 }
 
 // Restore search query if user navigated back
