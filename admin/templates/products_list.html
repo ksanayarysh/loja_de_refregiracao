@@ -13,6 +13,23 @@
     .ok-banner{background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:800;}
     .cat-group{margin-bottom:24px;}
     .cat-title{font-size:1rem;font-weight:900;color:#E2144A;padding:8px 0 6px;border-bottom:2px solid #E2144A;margin-bottom:0;}
+    .bulk-chk,.bulk-all{display:none;}
+    body.bulk-on .bulk-chk{display:block;width:20px;height:20px;margin:0 0 4px;cursor:pointer;accent-color:#3730a3;}
+    body.bulk-on .bulk-all{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:700;color:#3730a3;margin-left:10px;cursor:pointer;}
+    body.bulk-on .bulk-all input{width:17px;height:17px;accent-color:#3730a3;}
+    body.bulk-on tr.sel td{background:#eef2ff;}
+    .btn-bulk{padding:9px 12px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-weight:800;font-size:.88rem;cursor:pointer;font-family:inherit;white-space:nowrap;}
+    body.bulk-on .btn-bulk{background:#3730a3;color:#fff;}
+    #bulk-bar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:900;background:#1e1b4b;color:#fff;padding:10px 14px;box-shadow:0 -4px 16px rgba(0,0,0,.25);gap:8px;align-items:center;flex-wrap:wrap;}
+    body.bulk-on #bulk-bar{display:flex;}
+    body.bulk-on{padding-bottom:120px;}
+    #bulk-bar .bb-count{font-weight:900;min-width:110px;}
+    #bulk-bar select,#bulk-bar input[type=text]{padding:8px 10px;border-radius:8px;border:none;font-family:inherit;font-size:.9rem;min-width:0;}
+    #bulk-bar select{max-width:230px;}
+    #bulk-bar input[type=text]{display:none;width:200px;}
+    #bulk-bar .bb-apply{padding:9px 14px;border-radius:8px;border:none;background:#22c55e;color:#fff;font-weight:900;cursor:pointer;font-family:inherit;}
+    #bulk-bar .bb-apply:disabled{opacity:.5;cursor:default;}
+    #bulk-bar .bb-cancel{padding:9px 12px;border-radius:8px;border:1px solid #6366f1;background:transparent;color:#c7d2fe;font-weight:700;cursor:pointer;font-family:inherit;}
     table{width:100%;border-collapse:collapse;table-layout:fixed;}
     th,td{padding:12px 10px;border-bottom:1px solid #e7e9ee;text-align:left;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     th{background:bisque;font-weight:900;font-size:.9rem;white-space:normal;}
@@ -213,6 +230,7 @@
       <option value="interface" {% if tipo_filter=='interface' %}selected{% endif %}>Placa de interface / display</option>
     </select>
     <button class="search-button" type="submit">Filtrar</button>
+    <button class="btn-bulk" type="button" onclick="toggleBulk()">☑️ Mudar categoria</button>
     {% if cat_filter or marca_filter or tipo_filter %}<a class="model-clear-btn" style="text-decoration:none;" href="/products?per_page={{ per_page }}&sort={{ sort }}&direction={{ direction }}">✕ Limpar</a>{% endif %}
   </form>
 
@@ -237,7 +255,7 @@
         {% if ns.current_cat is not none %}</tbody></table></div>{% endif %}
         {% set ns.current_cat = cat %}
         <div class="cat-group" data-cat="{{ cat|lower }}">
-        <div class="cat-title">📂 {{ cat }}</div>
+        <div class="cat-title">📂 {{ cat }}<label class="bulk-all"><input type="checkbox" class="bulk-group"> todos</label></div>
         <table>
           <colgroup><col style="width:5%"><col style="width:33%"><col style="width:13%"><col style="width:7%"><col style="width:8%"><col style="width:9%"><col style="width:25%"></colgroup>
           <thead><tr>
@@ -253,6 +271,7 @@
       {% endif %}
       <tr>
         <td style="padding:6px 8px;">
+          <input type="checkbox" class="bulk-chk" value="{{ r['id'] }}" aria-label="Selecionar">
           {% if r['image'] %}<img style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;display:block;" src="{{ r['image'] }}" alt="{{ r['name'] }}">
           {% else %}<div style="width:38px;height:38px;border-radius:6px;background:#f3f4f6;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">📦</div>{% endif %}
         </td>
@@ -490,6 +509,66 @@ function modelClear() {
   document.getElementById('model-cat').value = '';
   document.getElementById('model-results').classList.remove('show');
   document.getElementById('model-clear-btn').style.display = 'none';
+}
+</script>
+<div id="bulk-bar">
+  <span class="bb-count" id="bb-count">0 selecionados</span>
+  <select id="bb-field">
+    <option value="main">Categoria principal →</option>
+    <option value="second">Segunda categoria →</option>
+    <option value="clear_second">Tirar segunda categoria</option>
+  </select>
+  <select id="bb-cat"><option value="">Carregando...</option></select>
+  <input type="text" id="bb-new" placeholder="Nome da nova categoria">
+  <button type="button" class="bb-apply" id="bb-apply" onclick="aplicarBulk()" disabled>Aplicar</button>
+  <button type="button" class="bb-cancel" onclick="toggleBulk(false)">Cancelar</button>
+</div>
+<script>
+let _catsLoaded=false;
+function toggleBulk(on){
+  const b=document.body; on=(on===undefined)?!b.classList.contains('bulk-on'):on;
+  b.classList.toggle('bulk-on',on);
+  if(!on){document.querySelectorAll('.bulk-chk,.bulk-group').forEach(c=>c.checked=false);document.querySelectorAll('tr.sel').forEach(t=>t.classList.remove('sel'));}
+  if(on&&!_catsLoaded)carregarCats();
+  atualizarBulk();
+}
+async function carregarCats(){
+  try{
+    const r=await fetch('/api/categories');const cats=await r.json();
+    const sel=document.getElementById('bb-cat');
+    sel.innerHTML='<option value="">— escolha a categoria —</option><option value="__new">➕ Nova categoria...</option>'+cats.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    _catsLoaded=true;
+  }catch{document.getElementById('bb-cat').innerHTML='<option value="">Erro ao carregar</option>';}
+}
+function _selIds(){return [...document.querySelectorAll('.bulk-chk:checked')].map(c=>+c.value);}
+function atualizarBulk(){
+  const n=_selIds().length, f=document.getElementById('bb-field').value, c=document.getElementById('bb-cat').value;
+  document.getElementById('bb-count').textContent=n+(n===1?' selecionado':' selecionados');
+  document.getElementById('bb-cat').style.display=f==='clear_second'?'none':'';
+  const novo=f!=='clear_second'&&c==='__new';
+  document.getElementById('bb-new').style.display=novo?'block':'none';
+  const okCat=f==='clear_second'||(novo?document.getElementById('bb-new').value.trim():c);
+  document.getElementById('bb-apply').disabled=!(n&&okCat);
+}
+document.addEventListener('change',e=>{
+  if(e.target.classList.contains('bulk-chk')){e.target.closest('tr').classList.toggle('sel',e.target.checked);}
+  if(e.target.classList.contains('bulk-group')){
+    e.target.closest('.cat-group').querySelectorAll('.bulk-chk').forEach(c=>{c.checked=e.target.checked;c.closest('tr').classList.toggle('sel',c.checked);});
+  }
+  if(e.target.matches('.bulk-chk,.bulk-group,#bb-field,#bb-cat'))atualizarBulk();
+});
+document.getElementById('bb-new').addEventListener('input',atualizarBulk);
+async function aplicarBulk(){
+  const ids=_selIds(), field=document.getElementById('bb-field').value, c=document.getElementById('bb-cat').value;
+  const body={ids,field};
+  if(field!=='clear_second'){ if(c==='__new')body.new_category=document.getElementById('bb-new').value.trim(); else body.category_id=+c; }
+  const btn=document.getElementById('bb-apply');btn.disabled=true;btn.textContent='Salvando...';
+  try{
+    const r=await fetch('/products/bulk-category',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(!r.ok||!d.ok)throw new Error(d.erro||'Erro');
+    location.reload();
+  }catch(e){alert('Não foi possível mudar: '+e.message);btn.disabled=false;btn.textContent='Aplicar';}
 }
 </script>
 {% endblock %}
