@@ -216,7 +216,7 @@
         if (!ult) return;   // o primeiro aviso já veio pelo push do servidor; daqui a 5 min começa o lembrete
         const reg = await navigator.serviceWorker.ready;
         await reg.showNotification(`🔔 ${n} pedido${n > 1 ? 's' : ''} do site esperando`, {
-          body: 'Pedido pago ainda em aberto. Toque para abrir.', icon: '/pwa/icon-192.png', badge: '/pwa/icon-192.png',
+          body: 'Pedido pago esperando separação. Toque para abrir.', icon: '/pwa/icon-192.png', badge: '/pwa/icon-192.png',
           tag: 'mtf-pedido-aberto', renotify: true, requireInteraction: true, data: { url: '/site-orders' } });
       } catch (e) {}
     }
@@ -224,9 +224,11 @@
       try {
         const r = await fetch('/site-orders/count', { cache: 'no-store' });
         if (!r.ok) return;
-        const n = (await r.json()).open || 0;
+        const d = await r.json();
+        const n = d.open || 0;                          // pisca até o pedido ser "Enviado"
+        const novos = (d.novo === undefined) ? n : d.novo;   // pop-up até salvar "Em separação"
         piscarTitulo(n);
-        lembrar(n);
+        lembrar(novos);
         document.querySelectorAll('a[href="/site-orders"]').forEach(a => {
           a.classList.toggle('so-alert', n > 0);
           let b = a.querySelector('.so-count');

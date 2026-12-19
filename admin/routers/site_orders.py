@@ -30,8 +30,9 @@ log = logging.getLogger("uvicorn.error")
 BRT = ZoneInfo("America/Sao_Paulo")
 
 FULFILLMENT = {
-    "novo":      "Novo",
-    "separado":  "Separado",
+    "novo":         "Novo",
+    "em_separacao": "Em separação",
+    "separado":     "Separado",
     "enviado":   "Enviado",
     "entregue":  "Entregue / retirado",
     "cancelado": "Cancelado",
@@ -135,16 +136,20 @@ def _prep(o) -> dict:
     return o
 
 
-# ── CONTADOR (menu pisca só quando há pedido pago NOVO, ainda não tratado) ──────
+# ── CONTADOR ───────────────────────────────────────────────────────────────────
+# open = pedidos pagos ainda não enviados (menu pisca até salvar "Enviado")
+# novo = pedidos pagos que ninguém começou a separar (pop-up do Windows até salvar "Em separação")
 @router.get("/site-orders/count")
 async def site_orders_count(_=Depends(basic_auth)):
-    n = 0
+    n_open = n_novo = 0
     if await _ensure_admin_cols():
         async with engine.connect() as conn:
-            n = (await conn.execute(text(
-                "SELECT COUNT(*) FROM site_orders WHERE status = 'paid' AND fulfillment = 'novo'"
-            ))).scalar() or 0
-    return JSONResponse({"open": int(n)}, headers={"Cache-Control": "no-store"})
+            row = (await conn.execute(text("""
+                SELECT COUNT(*) FILTER (WHERE fulfillment IN ('novo', 'em_separacao', 'separado')) AS aberto,
+                       COUNT(*) FILTER (WHERE fulfillment = 'novo') AS novo
+                  FROM site_orders WHERE status = 'paid'"""))).mappings().first()
+            n_open, n_novo = int(row["aberto"] or 0), int(row["novo"] or 0)
+    return JSONResponse({"open": n_open, "novo": n_novo}, headers={"Cache-Control": "no-store"})
 
 
 # ── LISTA ──────────────────────────────────────────────────────────────────────
