@@ -324,6 +324,8 @@ async def client_sale_delete(client_id: int, sale_id: int, _=Depends(basic_auth)
         )
         row = res.first()
         if row:
+            from routers.devolucao import apagar_devolucoes_da_venda
+            await apagar_devolucoes_da_venda(conn, sale_id)
             await conn.execute(
                 text("DELETE FROM stock_movements WHERE sale_id=:id"), {"id": sale_id}
             )

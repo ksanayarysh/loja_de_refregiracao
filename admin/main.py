@@ -21,6 +21,7 @@ from routers.cartazes import router as cartazes_router
 from routers.faltas import router as faltas_router
 from routers.historico_rapido import router as historico_rapido_router
 from routers.bulk_category import router as bulk_category_router, separar_capacitores_uma_vez
+from routers.devolucao import router as devolucao_router, garantir_coluna_devolucao
 try:   # se o arquivo não subir, a admin continua no ar (só sem o Lalamove do balcão)
     from routers.lalamove_balcao import router as lalamove_balcao_router
 except ImportError:
@@ -44,6 +45,7 @@ app.include_router(pwa_router)
 async def _startup():
     await init_db()
     await separar_capacitores_uma_vez()
+    await garantir_coluna_devolucao()
 
 app.include_router(clients_router)
 app.include_router(parceiros_router)
@@ -60,6 +62,7 @@ app.include_router(cartazes_router)
 app.include_router(faltas_router)
 app.include_router(historico_rapido_router)
 app.include_router(bulk_category_router)
+app.include_router(devolucao_router)
 if lalamove_balcao_router:
     app.include_router(lalamove_balcao_router)
 

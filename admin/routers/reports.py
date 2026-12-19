@@ -398,7 +398,7 @@ async def reports(
             })
 
         margin_products = sorted(
-            [p for p in top_products if p["has_cost"]],
+            [p for p in top_products if p["has_cost"] and p["margin_pct"] is not None],
             key=lambda item: item["margin_pct"] if item["margin_pct"] is not None else -10**9,
             reverse=True,
         )

@@ -23,6 +23,31 @@
     .edit-btn:hover{background:bisque;}
     .del-btn{padding:4px 8px;border-radius:6px;background:#fff;border:1px solid #fca5a5;color:#dc2626;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit;}
     .del-btn:hover{background:#dc2626;color:#fff;}
+    .dev-btn{padding:4px 8px;border-radius:6px;background:#fff;border:1px solid #93c5fd;color:#1d4ed8;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit;}
+    .dev-btn:hover{background:#1d4ed8;color:#fff;}
+    .title-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+    .title-row h1{margin:0;}
+    .busca-vendas{display:flex;gap:6px;flex:1;min-width:220px;max-width:460px;}
+    .busca-vendas input{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:10px;border:1.5px solid #ccc;font-size:.92rem;font-family:inherit;}
+    .busca-vendas input:focus{outline:none;border-color:#E2144A;}
+    .busca-vendas button{height:38px;padding:0 14px;border-radius:10px;border:none;background:#E2144A;color:#fff;font-weight:800;cursor:pointer;font-family:inherit;}
+    tr.linha-dev td{background:#eff6ff;}
+    .sale-card.linha-dev{background:#eff6ff;}
+    .dev-badge{display:inline-block;padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:.72rem;font-weight:800;white-space:nowrap;}
+    #dev-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:14px;}
+    #dev-modal.open{display:flex;}
+    #dev-modal .dm-box{background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px;max-height:92vh;overflow:auto;}
+    #dev-modal h3{margin:0 0 4px;font-size:1.1rem;}
+    #dev-modal .dm-info{font-size:.85rem;color:#555;margin-bottom:12px;}
+    #dev-modal label{display:block;font-size:.8rem;font-weight:800;color:#444;margin:10px 0 4px;}
+    #dev-modal input,#dev-modal select{width:100%;height:40px;padding:0 10px;border-radius:8px;border:1px solid #ccc;font-size:.95rem;font-family:inherit;box-sizing:border-box;}
+    #dev-modal .dm-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    #dev-modal .dm-hint{font-size:.78rem;color:#1e40af;background:#eff6ff;border-radius:8px;padding:8px 10px;margin-top:12px;}
+    #dev-modal .dm-err{color:#dc2626;font-size:.85rem;font-weight:700;margin-top:8px;display:none;}
+    #dev-modal .dm-actions{display:flex;gap:8px;margin-top:14px;}
+    #dev-modal .dm-actions button{flex:1;height:42px;border-radius:10px;font-weight:900;font-family:inherit;cursor:pointer;font-size:.95rem;}
+    #dev-modal .dm-ok{background:#1d4ed8;color:#fff;border:none;}
+    #dev-modal .dm-cancel{background:#fff;color:#111;border:1px solid #ccc;}
     .pager{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:14px;}
     .pages{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
     .pagebtn{padding:8px 11px;border-radius:8px;background:bisque;border:1px solid #ccc;text-decoration:none;color:#111;font-weight:800;font-size:.85rem;}
@@ -41,7 +66,7 @@
     .day-table tr:last-child td{border-bottom:none;}
     .day-table th{background:bisque;font-weight:900;font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;}
     .day-table td.td-name{white-space:normal;word-break:break-word;}
-    .col-name{width:24%;}.col-qty{width:9%;}.col-price{width:14%;}.col-total{width:14%;}.col-pay{width:16%;}.col-obs{width:15%;}.col-act{width:8%;}
+    .col-name{width:24%;}.col-qty{width:9%;}.col-price{width:14%;}.col-total{width:14%;}.col-pay{width:16%;}.col-obs{width:13%;}.col-act{width:10%;}
     .empty{padding:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;color:#7c2d12;}
     @media(max-width:600px){
       .summary{grid-template-columns:1fr 1fr;}
@@ -66,7 +91,18 @@
 
 {% block content %}
 <div class="card">
-  <h1>Vendas</h1>
+  <div class="title-row">
+    <h1>Vendas</h1>
+    <form class="busca-vendas" method="get" action="/sales">
+      <input type="search" name="q" value="{{ q or '' }}" placeholder="🔍 Buscar venda por produto ou código..." autocomplete="off">
+      <input type="hidden" name="date_from" value="{{ date_from or '' }}">
+      <input type="hidden" name="date_to" value="{{ date_to or '' }}">
+      <button type="submit">Buscar</button>
+    </form>
+  </div>
+  {% if request.query_params.get('devolvido') == '1' %}
+  <div class="ok-banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">↩️ Devolução registrada: o produto voltou ao estoque e o valor saiu do caixa de hoje.</div>
+  {% endif %}
 
       {% if deleted %}
       <div class="ok-banner">🗑 Venda excluída com sucesso.</div>
@@ -79,7 +115,7 @@
       {% set base = "/sales" %}
       {% set dir_toggle = "desc" if direction == "asc" else "asc" %}
       {% macro url(p, sort_key=None, dir_key=None) -%}
-        {{ base }}?page={{ p }}&per_page={{ per_page }}&sort={{ sort_key or sort }}&direction={{ dir_key or direction }}&date_from={{ date_from or '' }}&date_to={{ date_to or '' }}&product_id={{ product_id_filter or '' }}
+        {{ base }}?page={{ p }}&per_page={{ per_page }}&sort={{ sort_key or sort }}&direction={{ dir_key or direction }}&date_from={{ date_from or '' }}&date_to={{ date_to or '' }}&product_id={{ product_id_filter or '' }}&q={{ (q or '')|urlencode }}
       {%- endmacro %}
 
       <!-- SUMMARY -->
@@ -132,6 +168,7 @@
             {% endfor %}
           </select>
           <input type="hidden" name="page" value="1">
+          <input type="hidden" name="q" value="{{ q or '' }}">
           <input type="hidden" name="sort" value="{{ sort }}">
           <input type="hidden" name="direction" value="{{ direction }}">
           <button type="submit" class="btn" style="height:36px;padding:0 14px;">Filtrar</button>
@@ -148,12 +185,26 @@
       {% if not rows or rows|length == 0 %}
         <div class="empty">Nenhuma venda encontrada para o período selecionado.</div>
       {% else %}
-        {% set pt_labels = {'dinheiro':'💵 Dinheiro','pix':'📱 Pix','cartao_credito':'💳 Crédito','cartao_debito':'💳 Débito'} %}
+        {% set pt_labels = {'dinheiro':'💵 Dinheiro','pix':'📱 Pix','cartao_credito':'💳 Crédito','cartao_debito':'💳 Débito','saldo':'💰 Saldo'} %}
+        {% macro dev_badges(dr) -%}
+          {% if dr.devolucao_de %} <span class="dev-badge">↩️ Devolução</span>{% endif %}{% if dr.devolvido and dr.devolvido > 0 %} <span class="dev-badge" title="Já devolvido">↩️ devolvido {{ dr.devolvido|qtd(dr.unit) }}</span>{% endif %}
+        {%- endmacro %}
+        {% macro dev_btn(dr) -%}
+          {% if not dr.devolucao_de and (dr.qty or 0) > 0 and (dr.devolvido or 0) < (dr.qty or 0) %}
+          <button class="dev-btn" type="button" title="Devolução"
+            data-id="{{ dr.id }}" data-nome="{{ dr.product_name }}" data-unit="{{ dr.unit }}"
+            data-data="{{ dr.sold_at.strftime('%d/%m/%Y') }}"
+            data-qty="{{ dr.qty|float }}" data-dev="{{ (dr.devolvido or 0)|float }}"
+            data-total="{{ (dr.total or 0)|float }}" data-vdev="{{ (dr.valor_devolvido or 0)|float }}"
+            data-pag="{{ dr.payment_type or 'dinheiro' }}" data-cliente="{{ '1' if dr.client_id else '' }}"
+            onclick="abrirDevolucao(this)">↩️</button>
+          {% endif %}
+        {%- endmacro %}
         {% macro mobile_cards(day_rows) %}
         <div class="mobile-sales">
           {% for dr in day_rows %}
             {% set pt = dr.payment_type or 'dinheiro' %}
-            <div class="sale-card">
+            <div class="sale-card{% if dr.devolucao_de %} linha-dev{% endif %}">
               <div class="sale-card-top">
                 <div>
                   <div class="sale-card-name">{{ dr.product_name }}</div>
@@ -164,6 +215,7 @@
               <div class="sale-card-row">
                 <span>Qtd: <b>{{ dr.qty|qtd(dr.unit) }}</b></span>
                 <span>Unit: <b>{{ ((dr.unit_price if dr.unit_price == dr.unit_price else 0) or 0)|brl }}</b></span>
+                {{ dev_badges(dr) }}
                 <span class="pay-badge pay-{{ pt }}">{{ pt_labels.get(pt, pt) }}</span>{% if dr.fora_relatorio %} <span class="pay-badge" style="background:#fee2e2;color:#991b1b;" title="Não entra nos relatórios">🚫 fora dos relatórios</span>{% endif %}
               </div>
               {% if dr.note %}
@@ -171,6 +223,7 @@
               {% endif %}
               <div class="sale-card-actions">
                 <a class="edit-btn" href="/sales/{{ dr.id }}/edit">✏️ Editar</a>
+                {{ dev_btn(dr) }}
                 <form method="post" action="/sales/{{ dr.id }}/delete" onsubmit="return confirm('Excluir esta venda?')">
                   <button class="del-btn" type="submit">🗑</button>
                 </form>
@@ -193,7 +246,7 @@
               <div class="day-header">
                 <span class="day-date">📅 {{ ns.current_day }}</span>
                 <span>
-                  <span class="day-count">{{ _dt.cnt }} venda{{ 's' if _dt.cnt != 1 else '' }}</span>
+                  <span class="day-count">{{ _dt.cnt }} venda{{ 's' if _dt.cnt != 1 else '' }}{% if _dt.dev %} · {{ _dt.dev }} devoluç{{ 'ões' if _dt.dev != 1 else 'ão' }}{% endif %}</span>
                   <span class="day-total">{{ _dt.total|brl }}</span>
                 </span>
               </div>
@@ -208,8 +261,8 @@
                 <tbody>
                 {% for dr in ns.day_rows %}
                   {% set pt = dr.payment_type or 'dinheiro' %}
-                  <tr>
-                    <td class="td-name">{{ dr.product_name }}<br><small style="color:#888;font-size:.75rem;">{{ dr.unit }}</small></td>
+                  <tr{% if dr.devolucao_de %} class="linha-dev"{% endif %}>
+                    <td class="td-name">{{ dr.product_name }}{{ dev_badges(dr) }}<br><small style="color:#888;font-size:.75rem;">{{ dr.unit }}</small></td>
                     <td>{{ dr.qty|qtd(dr.unit) }}</td>
                     <td class="price">{{ ((dr.unit_price if dr.unit_price == dr.unit_price else 0) or 0)|brl }}</td>
                     <td class="price">{{ (dr.total or 0)|brl }}</td>
@@ -218,6 +271,7 @@
                     <td>
                       <div class="action-cell">
                         <a class="edit-btn" href="/sales/{{ dr.id }}/edit">✏️</a>
+                        {{ dev_btn(dr) }}
                         <form method="post" action="/sales/{{ dr.id }}/delete" onsubmit="return confirm('Excluir esta venda?')">
                           <button class="del-btn" type="submit">🗑</button>
                         </form>
@@ -252,7 +306,7 @@
             <div class="day-header">
               <span class="day-date">📅 {{ ns.current_day }}</span>
               <span>
-                <span class="day-count">{{ _dt2.cnt }} venda{{ 's' if _dt2.cnt != 1 else '' }}</span>
+                <span class="day-count">{{ _dt2.cnt }} venda{{ 's' if _dt2.cnt != 1 else '' }}{% if _dt2.dev %} · {{ _dt2.dev }} devoluç{{ 'ões' if _dt2.dev != 1 else 'ão' }}{% endif %}</span>
                 <span class="day-total">{{ _dt2.total|brl }}</span>
               </span>
             </div>
@@ -267,8 +321,8 @@
               <tbody>
               {% for dr in ns.day_rows %}
                 {% set pt = dr.payment_type or 'dinheiro' %}
-                <tr>
-                  <td class="td-name">{{ dr.product_name }}<br><small style="color:#888;font-size:.75rem;">{{ dr.unit }}</small></td>
+                <tr{% if dr.devolucao_de %} class="linha-dev"{% endif %}>
+                  <td class="td-name">{{ dr.product_name }}{{ dev_badges(dr) }}<br><small style="color:#888;font-size:.75rem;">{{ dr.unit }}</small></td>
                   <td>{{ dr.qty|qtd(dr.unit) }}</td>
                   <td class="price">{{ ((dr.unit_price if dr.unit_price == dr.unit_price else 0) or 0)|brl }}</td>
                   <td class="price">{{ (dr.total or 0)|brl }}</td>
@@ -277,6 +331,7 @@
                   <td>
                     <div class="action-cell">
                       <a class="edit-btn" href="/sales/{{ dr.id }}/edit">✏️</a>
+                      {{ dev_btn(dr) }}
                       <form method="post" action="/sales/{{ dr.id }}/delete" onsubmit="return confirm('Excluir esta venda?')">
                         <button class="del-btn" type="submit">🗑</button>
                       </form>
@@ -312,6 +367,81 @@
         </div>
       {% endif %}
 </div>
+<div id="dev-modal" role="dialog" aria-modal="true">
+  <div class="dm-box">
+    <h3>↩️ Devolução</h3>
+    <div class="dm-info" id="dm-info"></div>
+    <div class="dm-row">
+      <div><label for="dm-qty">Quantidade devolvida</label><input id="dm-qty" type="number" step="any" min="0" inputmode="decimal"></div>
+      <div><label for="dm-valor">Valor devolvido (R$)</label><input id="dm-valor" type="text" inputmode="decimal"></div>
+    </div>
+    <label for="dm-metodo">Como o dinheiro foi devolvido</label>
+    <select id="dm-metodo">
+      <option value="dinheiro">💵 Dinheiro</option>
+      <option value="pix">📱 Pix</option>
+      <option value="cartao_credito">💳 Estorno no crédito</option>
+      <option value="cartao_debito">💳 Estorno no débito</option>
+      <option value="saldo">💰 Crédito no saldo do cliente</option>
+    </select>
+    <label for="dm-note">Motivo (opcional)</label>
+    <input id="dm-note" type="text" placeholder="Ex.: peça errada, não serviu no modelo...">
+    <div class="dm-hint">O produto volta ao estoque e o valor sai do faturamento de <b>hoje</b>. A venda original continua no histórico, marcada como devolvida.</div>
+    <div class="dm-err" id="dm-err"></div>
+    <div class="dm-actions">
+      <button type="button" class="dm-cancel" onclick="fecharDevolucao()">Cancelar</button>
+      <button type="button" class="dm-ok" id="dm-ok" onclick="confirmarDevolucao()">Confirmar devolução</button>
+    </div>
+  </div>
+</div>
+<script>
+let _dev=null;
+function _brlD(v){return 'R$ '+(+v).toFixed(2).replace('.',',');}
+function _numD(v){return +(+v).toFixed(3);}
+function abrirDevolucao(b){
+  const d=b.dataset, qty=+d.qty, dev=+d.dev, total=+d.total, vdev=+d.vdev;
+  const resta=_numD(qty-dev), unit=qty?total/qty:0;
+  _dev={id:d.id,resta,unit,vresta:+(total-vdev).toFixed(2),cliente:!!d.cliente};
+  const info=document.getElementById('dm-info');
+  info.textContent='';
+  const b1=document.createElement('b');b1.textContent=d.nome;info.appendChild(b1);
+  info.appendChild(document.createElement('br'));
+  info.appendChild(document.createTextNode(`Venda de ${d.data}: ${_numD(qty)} ${d.unit} · ${_brlD(total)}`));
+  if(dev>0){info.appendChild(document.createElement('br'));info.appendChild(document.createTextNode(`Já devolvido: ${_numD(dev)} ${d.unit}`));}
+  const q=document.getElementById('dm-qty'); q.value=resta; q.max=resta;
+  document.getElementById('dm-valor').value=_dev.vresta.toFixed(2).replace('.',',');
+  const m=document.getElementById('dm-metodo');
+  m.querySelector('option[value=saldo]').disabled=!_dev.cliente;
+  m.value=(d.pag==='saldo'&&!_dev.cliente)?'dinheiro':d.pag;
+  if(!m.value)m.value='dinheiro';
+  document.getElementById('dm-note').value='';
+  document.getElementById('dm-err').style.display='none';
+  document.getElementById('dev-modal').classList.add('open');
+}
+document.addEventListener('input',e=>{
+  if(e.target.id==='dm-qty'&&_dev){
+    const q=+e.target.value||0;
+    const v=Math.min(_dev.vresta, q*_dev.unit);
+    document.getElementById('dm-valor').value=v.toFixed(2).replace('.',',');
+  }
+});
+function fecharDevolucao(){document.getElementById('dev-modal').classList.remove('open');}
+document.getElementById('dev-modal').addEventListener('click',e=>{if(e.target.id==='dev-modal')fecharDevolucao();});
+async function confirmarDevolucao(){
+  const err=document.getElementById('dm-err'), btn=document.getElementById('dm-ok');
+  const fd=new FormData();
+  fd.append('qty',document.getElementById('dm-qty').value);
+  fd.append('valor',document.getElementById('dm-valor').value.replace(/\s|R\$/g,''));
+  fd.append('metodo',document.getElementById('dm-metodo').value);
+  fd.append('note',document.getElementById('dm-note').value);
+  btn.disabled=true;btn.textContent='Salvando...';err.style.display='none';
+  try{
+    const r=await fetch(`/sales/${_dev.id}/devolver`,{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok||!d.ok)throw new Error(d.erro||'Erro');
+    const u=new URL(location.href);u.searchParams.set('devolvido','1');location.href=u.toString();
+  }catch(e){err.textContent=e.message;err.style.display='block';btn.disabled=false;btn.textContent='Confirmar devolução';}
+}
+</script>
 {% endblock %}
 
 {% block scripts %}

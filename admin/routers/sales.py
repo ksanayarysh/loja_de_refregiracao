@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import text
 
 from dependencies import engine, templates, basic_auth
+from routers.devolucao import apagar_devolucoes_da_venda
 
 router = APIRouter()
 
@@ -519,6 +520,8 @@ async def sale_delete(sale_id: int, _=Depends(basic_auth)):
                 text("UPDATE clients SET balance = balance + :a WHERE id = :id"),
                 {"a": sale["total"], "id": sale["client_id"]}
             )
+        # Devoluções desta venda saem junto (desfaz estoque/saldo delas)
+        await apagar_devolucoes_da_venda(conn, sale_id)
         # Удаление stock_movement автоматически возвращает сток
         await conn.execute(
             text("DELETE FROM stock_movements WHERE sale_id = :id"), {"id": sale_id}
@@ -539,6 +542,7 @@ async def sales_list(
     date_from: str = Query(""),
     date_to: str = Query(""),
     product_id: str = Query(""),
+    q: str = Query(""),
     _=Depends(basic_auth),
 ):
     sort_col = SORT_FIELDS.get(sort, "s.sold_at")
@@ -562,6 +566,11 @@ async def sales_list(
     if product_id.strip():
         where_parts.append("s.product_id = :product_id")
         params["product_id"] = int(product_id)
+    busca = q.strip()
+    if busca:
+        for i, termo in enumerate(busca.split()[:6]):
+            where_parts.append(f"(p.name ILIKE :q{i} OR COALESCE(p.sku,'') ILIKE :q{i})")
+            params[f"q{i}"] = f"%{termo}%"
 
     where_sql = " AND ".join(where_parts)
 
@@ -570,17 +579,21 @@ async def sales_list(
         all_products = all_prod_res.mappings().all()
 
         agg_res = await conn.execute(
-            text(f"SELECT COUNT(*) as cnt, COALESCE(SUM(s.total), 0) as revenue FROM sales s WHERE {where_sql}"),
+            text(f"SELECT COUNT(*) FILTER (WHERE s.qty > 0) as cnt, COUNT(*) as linhas, COALESCE(SUM(s.total), 0) as revenue FROM sales s JOIN products p ON p.id = s.product_id WHERE {where_sql}"),
             params,
         )
         agg = agg_res.mappings().first()
         total_count = int(agg["cnt"])
+        total_linhas = int(agg["linhas"])
         total_revenue = float(agg["revenue"])
 
         rows_res = await conn.execute(
             text(f"""
                 SELECT s.id, s.sold_at, s.qty, s.unit_price, s.total, s.note,
-                       s.payment_type, s.fora_relatorio, p.name AS product_name, p.unit
+                       s.payment_type, s.fora_relatorio, p.name AS product_name, p.unit,
+                       s.client_id, s.devolucao_de,
+                       COALESCE((SELECT -SUM(d.qty) FROM sales d WHERE d.devolucao_de = s.id), 0) AS devolvido,
+                       COALESCE((SELECT -SUM(d.total) FROM sales d WHERE d.devolucao_de = s.id), 0) AS valor_devolvido
                 FROM sales s
                 JOIN products p ON p.id = s.product_id
                 WHERE {where_sql}
@@ -596,20 +609,22 @@ async def sales_list(
         day_res = await conn.execute(
             text(f"""
                 SELECT s.sold_at::date AS day,
-                       COUNT(*) AS cnt,
+                       COUNT(*) FILTER (WHERE s.qty > 0) AS cnt,
+                       COUNT(*) FILTER (WHERE s.qty < 0) AS dev,
                        COALESCE(SUM(s.total), 0) AS total
                 FROM sales s
+                JOIN products p ON p.id = s.product_id
                 WHERE {where_sql}
                 GROUP BY s.sold_at::date
             """),
             day_params,
         )
         day_totals = {
-            str(r["day"]): {"total": float(r["total"]), "cnt": int(r["cnt"])}
+            str(r["day"]): {"total": float(r["total"]), "cnt": int(r["cnt"]), "dev": int(r["dev"])}
             for r in day_res.mappings().all()
         }
 
-    total_pages = max(1, ceil(total_count / per_page))
+    total_pages = max(1, ceil(total_linhas / per_page))
     page = min(page, total_pages)
 
     return templates.TemplateResponse("sales_list.html", {
@@ -626,6 +641,7 @@ async def sales_list(
         "date_from": date_from,
         "date_to": date_to,
         "product_id_filter": product_id,
+        "q": busca,
         "deleted": request.query_params.get("deleted") == "1",
         "day_totals": day_totals,
     })
