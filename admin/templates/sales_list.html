@@ -18,7 +18,9 @@
     .btn:hover{background:#374151;}
     .pill{padding:8px 12px;border-radius:8px;background:bisque;border:1px solid #ccc;color:#111;font-weight:700;font-size:.88rem;}
     .ok-banner{background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:800;}
-    .action-cell{display:flex;gap:5px;align-items:center;}
+    .action-cell{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;}
+    .action-cell .edit-btn,.action-cell .dev-btn,.action-cell .del-btn{min-width:34px;height:32px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;font-size:.9rem;}
+    .action-cell form{margin:0;}
     .edit-btn{display:inline-block;padding:4px 10px;border-radius:6px;background:#fff;border:1px solid #ccc;color:#111;text-decoration:none;font-size:.78rem;font-weight:700;white-space:nowrap;}
     .edit-btn:hover{background:bisque;}
     .del-btn{padding:4px 8px;border-radius:6px;background:#fff;border:1px solid #fca5a5;color:#dc2626;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit;}
@@ -66,7 +68,7 @@
     .day-table tr:last-child td{border-bottom:none;}
     .day-table th{background:bisque;font-weight:900;font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;}
     .day-table td.td-name{white-space:normal;word-break:break-word;}
-    .col-name{width:24%;}.col-qty{width:9%;}.col-price{width:14%;}.col-total{width:14%;}.col-pay{width:16%;}.col-obs{width:13%;}.col-act{width:10%;}
+    .col-name{width:24%;}.col-qty{width:7%;}.col-price{width:12%;}.col-total{width:12%;}.col-pay{width:15%;}.col-obs{width:14%;}.col-act{width:16%;min-width:130px;}
     .empty{padding:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;color:#7c2d12;}
     @media(max-width:600px){
       .summary{grid-template-columns:1fr 1fr;}
@@ -101,7 +103,7 @@
     </form>
   </div>
   {% if request.query_params.get('devolvido') == '1' %}
-  <div class="ok-banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">↩️ Devolução registrada: o produto voltou ao estoque e o valor saiu do caixa de hoje.</div>
+  <div class="ok-banner" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">↩️ Devolução registrada: o produto voltou ao estoque e o valor foi descontado na data da venda.</div>
   {% endif %}
 
       {% if deleted %}
@@ -385,7 +387,7 @@
     </select>
     <label for="dm-note">Motivo (opcional)</label>
     <input id="dm-note" type="text" placeholder="Ex.: peça errada, não serviu no modelo...">
-    <div class="dm-hint">O produto volta ao estoque e o valor sai do faturamento de <b>hoje</b>. A venda original continua no histórico, marcada como devolvida.</div>
+    <div class="dm-hint">O produto volta ao estoque e o valor é descontado na <b>data da venda</b>. A venda original continua no histórico, marcada como devolvida.</div>
     <div class="dm-err" id="dm-err"></div>
     <div class="dm-actions">
       <button type="button" class="dm-cancel" onclick="fecharDevolucao()">Cancelar</button>

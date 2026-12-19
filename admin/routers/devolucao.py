@@ -1,4 +1,4 @@
-"""Devolução no balcão: o produto volta ao estoque e o valor sai do caixa no dia da devolução.
+"""Devolução no balcão: o produto volta ao estoque e o valor é descontado na data da venda original.
 
 A devolução é gravada como uma linha em `sales` com qtd e total NEGATIVOS
 (campo devolucao_de = id da venda original). Assim todas as somas de faturamento,
@@ -33,6 +33,11 @@ def _dec(s: str):
 async def garantir_coluna_devolucao():
     async with engine.begin() as conn:
         await conn.execute(text("ALTER TABLE sales ADD COLUMN IF NOT EXISTS devolucao_de INTEGER"))
+        # devoluções ficam na data da venda original (não mexem no caixa do dia da devolução)
+        await conn.execute(text("""
+            UPDATE sales d SET sold_at = o.sold_at
+              FROM sales o
+             WHERE d.devolucao_de = o.id AND d.sold_at <> o.sold_at"""))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sales_devolucao_de ON sales (devolucao_de) WHERE devolucao_de IS NOT NULL"))
         # qtd/total negativos só são permitidos em linhas de devolução
         for nome, coluna, regra in (("sales_qty_check", "qty", "> 0"), ("sales_total_check", "total", ">= 0")):
@@ -105,7 +110,7 @@ async def devolver(
         novo_id = (await conn.execute(text("""
             INSERT INTO sales (sold_at, product_id, qty, unit_price, total, note, payment_type, client_id, devolucao_de)
             VALUES (:d, :p, :q, :u, :t, :n, :m, :c, :orig) RETURNING id"""),
-            {"d": _hoje(), "p": venda["product_id"], "q": -q, "u": unit, "t": -v, "n": obs,
+            {"d": venda["sold_at"], "p": venda["product_id"], "q": -q, "u": unit, "t": -v, "n": obs,
              "m": metodo, "c": venda["client_id"], "orig": sale_id})).scalar()
         await conn.execute(text("""
             INSERT INTO stock_movements (product_id, qty, movement_type, note, sale_id, moved_at)
