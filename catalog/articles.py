@@ -87,8 +87,8 @@ ARTICLES = [
         "icon": "⚡",
         "tags": ["ar-condicionado", "capacitor", "elétrica", "peças"],
         "template": "blog/capacitor-ar-condicionado.html",
-        "products": ["capacitor-25-plus-2-5uf", "capacitor-35-plus-2-5uf", "capacitor-45-plus-5uf",
-                     "capacitor-60-plus-10uf", "capacitor-do-ventilador-2-5uf"],
+        "products": ["capacitor-duplo-25-plus-2-5uf", "capacitor-duplo-35-plus-2-5uf", "capacitor-duplo-45-plus-5uf",
+                     "capacitor-duplo-60-plus-10uf", "capacitor-ventilador-2-5uf"],
         "published": True,
     },
     {
@@ -206,8 +206,8 @@ ARTICLES = [
         "icon": "⚡",
         "tags": ["capacitor", "compressor", "geladeira", "ar-condicionado"],
         "template": "blog/capacitor-de-partida-geladeira.html",
-        "products": ["capacitor-de-partida-270-324uf-110vac-motor-weg-110-220"],
-        "schema_product": "capacitor-de-partida-270-324uf-110vac-motor-weg-110-220",  # JSON-LD Product
+        "products": ["capacitor-de-partida-270-324uf-110v-weg"],
+        "schema_product": "capacitor-de-partida-270-324uf-110v-weg",  # JSON-LD Product
         "published": True,
     },
     {
