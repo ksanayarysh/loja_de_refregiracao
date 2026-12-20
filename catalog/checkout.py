@@ -1291,6 +1291,19 @@ async def _pix_info(items: list) -> dict:
         return {"pix_pct": 0, "pix_ids": []}
 
 
+async def _kit_sugestao(items: list) -> dict:
+    """Peças do kit de instalação compradas avulsas (cobre + esponjoso/suporte/cabo...): o checkout oferece
+    transformar em kit, com o mesmo desconto da calculadora. O preço final o _load_items recalcula."""
+    avulsos = [i for i in items if not i.get("kit") and not i.get("kit_id") and slugify(i["name"]) in KIT_SLUGS]
+    if len(avulsos) < 2 or not any(slugify(i["name"]).startswith("tubo-de-cobre") for i in avulsos):
+        return {}
+    pct = await _kit_discount_pct()
+    if pct <= 0:
+        return {}
+    return {"kit_pct": pct,
+            "kit_precos": {str(i["id"]): round(i["price"] * (100 - pct) / 100, 2) for i in avulsos}}
+
+
 @router.post("/api/checkout/stock")
 async def checkout_stock(request: Request):
     """O checkout chama ao abrir: diz o que tirar/ajustar no carrinho antes do cliente preencher tudo."""
@@ -1312,6 +1325,7 @@ async def checkout_stock(request: Request):
         "sem_frete_gratis": await tem_sem_frete_gratis([l[0] for l in linhas_dos_itens(items)]),
         **(await _pix_info(items)),
         "brinde_min": _brinde_min(),
+        **(await _kit_sugestao(items)),
         "message": _stock_msg(kg, short),
     }, headers={"Cache-Control": "no-store"})
 
