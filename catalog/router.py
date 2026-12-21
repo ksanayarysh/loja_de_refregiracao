@@ -1552,6 +1552,25 @@ async def category_page(request: Request, cat_slug: str):
             break
 
     if not matched_cat:
+        # link cortado ou "codificado" por robô/app (/category/gases-r, /category/Z2FzZXMtcm = base64 de "gases-r"):
+        # se der para reconhecer a categoria, manda para ela; senão 404 como antes
+        cats = sorted({slugify(c) for r in rows for c in (r["category_name"], r.get("category2_name")) if c})
+        cands = [cat_slug.strip().lower()]
+        try:
+            import base64 as _b64
+            raw = cat_slug.strip()
+            dec = _b64.b64decode(raw + "=" * (-len(raw) % 4), validate=False).decode("utf-8", "ignore")
+            dec = re.sub(r"[^a-z0-9-]", "", dec.lower())
+            if len(dec) >= 4:
+                cands.append(dec)
+        except Exception:
+            pass
+        for cand in cands:
+            if len(cand) < 4:
+                continue
+            achou = [c for c in cats if c.startswith(cand)]
+            if len(achou) == 1:
+                return RedirectResponse(f"/category/{achou[0]}", status_code=301)
         return HTMLResponse("Categoria não encontrada", status_code=404)
 
     products = []
