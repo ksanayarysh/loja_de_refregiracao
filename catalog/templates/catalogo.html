@@ -586,7 +586,8 @@
     <div id="filterRow" style="display:none;">
       <button class="filter-chip active" data-filter="all" onclick="setFilter(this, 'all')">Todas as categorias</button>
       {% for cat in categories %}
-      <button class="filter-chip" data-filter="{{ cat }}" onclick="setFilter(this, '{{ cat }}')">{{ cat }}</button>
+      {% set cat_nome = cat.name if cat is mapping else cat %}
+      <button class="filter-chip" data-filter="{{ cat_nome }}" onclick="setFilter(this, this.dataset.filter)">{{ cat_nome }}</button>
       {% endfor %}
     </div>
   </div>
