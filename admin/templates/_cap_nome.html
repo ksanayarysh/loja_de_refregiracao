@@ -19,7 +19,7 @@
     const m0 = low.match(/(\d+(?:[.,]\d+)?)\s*(?:\+\s*(\d+(?:[.,]\d+)?)|-\s*(\d+(?:[.,]\d+)?))?\s*(?:µ|u)?\s*(?:f|mfd)\b/);
     const m = m0 || low.match(/(\d+(?:[.,]\d+)?)\s*\+\s*(\d+(?:[.,]\d+)?)(?=\s|$)()/);
     if (!m) return '';
-    const v = low.match(/(\d{3})\s*v(?:ac)?\b/);
+    const v = low.match(/(?<!\d)(\d{3,4})\s*v(?:ac)?\b/);
     const brandInp = document.getElementById('brand');
     const pal = low.split(/[^a-zà-ú0-9]+/);
     let marca = pal.map(p => MARCAS[p]).find(Boolean) || '';
@@ -30,7 +30,8 @@
     else if (m[2]) { pre = 'Capacitor Duplo'; uf = `${num(m[1])}+${num(m[2])}uf`; }
     else {
       uf = `${num(m[1])}uf`;
-      pre = /ventilador/.test(low + ' ' + cat) ? 'Capacitor Ventilador'
+      pre = /micro-?ondas/.test(low + ' ' + cat) ? 'Capacitor Micro-ondas'
+          : /ventilador/.test(low + ' ' + cat) ? 'Capacitor Ventilador'
           : /lavar|lavadora/.test(low + ' ' + cat) ? 'Capacitor Máquina de Lavar'
           : /partida|arranque/.test(low + ' ' + cat) ? 'Capacitor de Partida' : 'Capacitor';
     }
