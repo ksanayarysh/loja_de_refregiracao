@@ -167,6 +167,9 @@ function mtfSearch(products, q, limit){
       junto: nome.replace(/[\s\-.]/g, ''), descJunto: desc.replace(/[\s\-.]/g, ''),
       junta: nome.split(/\s+/).map(function(w){ return w.replace(/[^a-z0-9/]/g, ''); }).filter(function(w){ return w.length >= 3; }) };
   });
+  /* "kit", "jogo", "conjunto" na frente não dizem o que é ("kit sensores ntc" = sensores): vale a palavra seguinte */
+  var GENERICO = {kit:1, kits:1, jogo:1, conjunto:1, par:1};
+  var principal = toks.filter(function(t){ return !GENERICO[t]; })[0] || toks[0];
   function busca(minPct, minAchou){
     var out = [];
     products.forEach(function(p, i){
@@ -178,7 +181,7 @@ function mtfSearch(products, q, limit){
         else if (minPct >= 1) return;                // modo exato: falta uma palavra, fora
       }
       if (achou / toks.length < minPct || achou === 0 || achou < (minAchou || 1)) return;
-      if (minPct < 1 && pontua(toks[0], P) < 2) return;  // modo flexível: a 1ª palavra (o que é) tem que estar
+      if (minPct < 1 && pontua(principal, P) < 2) return;  // modo flexível: a 1ª palavra (o que é) tem que estar
       score -= (toks.length - achou) * 6;
       if (P.nome.indexOf(qq) === 0) score += 6;
       else if (P.nome.indexOf(qq) >= 0) score += 3;
