@@ -23,6 +23,7 @@ from routers.historico_rapido import router as historico_rapido_router
 from routers.bulk_category import router as bulk_category_router, separar_capacitores_uma_vez
 from routers.devolucao import router as devolucao_router, garantir_coluna_devolucao
 from routers.renomear_capacitores import renomear_capacitores_uma_vez
+from routers.renomear_sensores import renomear_sensores_uma_vez
 try:   # se o arquivo não subir, a admin continua no ar (só sem o Lalamove do balcão)
     from routers.lalamove_balcao import router as lalamove_balcao_router
 except ImportError:
@@ -48,6 +49,7 @@ async def _startup():
     await separar_capacitores_uma_vez()
     await garantir_coluna_devolucao()
     await renomear_capacitores_uma_vez()
+    await renomear_sensores_uma_vez()
 
 app.include_router(clients_router)
 app.include_router(parceiros_router)

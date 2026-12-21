@@ -94,11 +94,13 @@ def slugify(t: str) -> str:
     return re.sub(r"-+", "-", t).strip("-")
 
 
-async def renomear_capacitores_uma_vez():
+async def renomear_uma_vez(marca: str, mapa: dict, rotulo: str):
+    """Renomeia uma vez (marca em app_migrations). Só mexe se o nome atual ainda for o antigo;
+    guarda o slug antigo em product_slug_history (301 no site)."""
     try:
         async with engine.begin() as conn:
             await conn.execute(text("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, done_at TIMESTAMPTZ DEFAULT NOW())"))
-            if (await conn.execute(text("SELECT 1 FROM app_migrations WHERE name=:n"), {"n": MARCA})).scalar():
+            if (await conn.execute(text("SELECT 1 FROM app_migrations WHERE name=:n"), {"n": marca})).scalar():
                 return
             await conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS product_slug_history (
@@ -107,13 +109,13 @@ async def renomear_capacitores_uma_vez():
             # slugs que já existem em OUTROS produtos: não pode repetir (o feed e o site se baseiam no nome)
             ocupados = {slugify(n): i for i, n in atuais.items()}
             feitos = 0
-            for pid, (antigo, novo) in RENOMEAR.items():
+            for pid, (antigo, novo) in mapa.items():
                 atual = atuais.get(pid)
                 if atual is None or atual.strip().lower() != antigo.strip().lower():
                     continue
                 s_novo = slugify(novo)
                 if ocupados.get(s_novo, pid) != pid:
-                    log.warning("capacitores: %s pulado (slug %s já é de outro produto)", pid, s_novo)
+                    log.warning("%s: %s pulado (slug %s já é de outro produto)", rotulo, pid, s_novo)
                     continue
                 await conn.execute(text("""
                     INSERT INTO product_slug_history (slug, product_id) VALUES (:s, :i)
@@ -123,7 +125,11 @@ async def renomear_capacitores_uma_vez():
                 ocupados.pop(slugify(atual), None)
                 ocupados[s_novo] = pid
                 feitos += 1
-            await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": MARCA})
-            log.info("capacitores: %s nomes padronizados", feitos)
+            await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": marca})
+            log.info("%s: %s nomes padronizados", rotulo, feitos)
     except Exception:
-        log.exception("renomear_capacitores_uma_vez falhou")
+        log.exception("renomear %s falhou", rotulo)
+
+
+async def renomear_capacitores_uma_vez():
+    await renomear_uma_vez(MARCA, RENOMEAR, "capacitores")
