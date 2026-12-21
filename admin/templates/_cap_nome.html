@@ -1,0 +1,52 @@
+<div id="cap-nome-sug" style="display:none;margin:6px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6ff;border:1px solid #93c5fd;color:#1e3a8a;font-size:.88rem;line-height:1.4;"></div>
+<script>
+// Capacitor: sugere o nome no padrão da loja ("Capacitor Duplo 35+2,5uf 440V Hulter"). Só sugere; troca com um clique.
+(function () {
+  const inp = document.getElementById('name'), box = document.getElementById('cap-nome-sug');
+  if (!inp || !box) return;
+  inp.insertAdjacentElement('afterend', box);
+  const MARCAS = { eos: 'EOS', hulter: 'Hulter', hutler: 'Hulter', weg: 'WEG', vix: 'Vix', epcos: 'Epcos', elgin: 'Elgin', icotron: 'Icotron', jl: 'JL', unicoba: 'Unicoba', epx: 'EPX' };
+  const EXTRAS = { 'alumínio': 'Alumínio', aluminio: 'Alumínio', 'plástico': 'Plástico', plastico: 'Plástico' };
+  const num = s => s.replace('.', ',');
+  function catTxt() {
+    return ['category_id', 'category2_id'].map(id => { const s = document.getElementById(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text.toLowerCase() : ''; }).join(' ');
+  }
+  function sugerir(nome) {
+    const low = nome.toLowerCase();
+    if (!/capacitor/.test(low) || /eletrol[ií]tico/.test(low)) return '';
+    const cat = catTxt();
+    // capacitância: "35+5uF", "35 + 2.5 MFD", "55uF", "270-324uf"
+    const m0 = low.match(/(\d+(?:[.,]\d+)?)\s*(?:\+\s*(\d+(?:[.,]\d+)?)|-\s*(\d+(?:[.,]\d+)?))?\s*(?:µ|u)?\s*(?:f|mfd)\b/);
+    const m = m0 || low.match(/(\d+(?:[.,]\d+)?)\s*\+\s*(\d+(?:[.,]\d+)?)(?=\s|$)()/);
+    if (!m) return '';
+    const v = low.match(/(\d{3})\s*v(?:ac)?\b/);
+    const brandInp = document.getElementById('brand');
+    const pal = low.split(/[^a-zà-ú0-9]+/);
+    let marca = pal.map(p => MARCAS[p]).find(Boolean) || '';
+    if (!marca && brandInp && brandInp.value.trim()) marca = MARCAS[brandInp.value.trim().toLowerCase()] || '';
+    const extras = [...new Set(pal.map(p => EXTRAS[p]).filter(Boolean))];
+    let pre, uf;
+    if (m[3]) { pre = 'Capacitor de Partida'; uf = `${num(m[1])}-${num(m[3])}uf`; }
+    else if (m[2]) { pre = 'Capacitor Duplo'; uf = `${num(m[1])}+${num(m[2])}uf`; }
+    else {
+      uf = `${num(m[1])}uf`;
+      pre = /ventilador/.test(low + ' ' + cat) ? 'Capacitor Ventilador'
+          : /lavar|lavadora/.test(low + ' ' + cat) ? 'Capacitor Máquina de Lavar'
+          : /partida|arranque/.test(low + ' ' + cat) ? 'Capacitor de Partida' : 'Capacitor';
+    }
+    return [pre, uf, v ? v[1] + 'V' : '', marca, ...extras].filter(Boolean).join(' ');
+  }
+  function atualizar() {
+    const atual = inp.value.trim(), s = sugerir(atual);
+    if (!s || s.toLowerCase() === atual.toLowerCase()) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = '💡 Nome no padrão da loja: <b></b> <button type="button" style="margin-left:6px;padding:3px 10px;border:0;border-radius:6px;background:#2d3277;color:#fff;font-weight:700;cursor:pointer;">Usar</button>' +
+      '<div style="font-size:.78rem;color:#475569;margin-top:3px;">Confira a tensão e a marca no corpo do capacitor.</div>';
+    box.querySelector('b').textContent = s;
+    box.querySelector('button').onclick = () => { inp.value = s; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  }
+  inp.addEventListener('input', atualizar);
+  ['category_id', 'category2_id', 'brand'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', atualizar); });
+  atualizar();
+})();
+</script>
