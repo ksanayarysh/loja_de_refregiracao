@@ -1019,9 +1019,10 @@ async function filterProducts() {
     if (promosBlock) promosBlock.style.display = 'none';
     searchBlock.style.display = '';
 
+    const kitsTopo = (typeof mtfKitsHtml === 'function') ? await mtfKitsHtml(q) : '';
     if (!filtered.length) {
       statsBar.innerHTML = `<b>0</b> produtos encontrados`;
-      searchList.innerHTML = `<div style="padding:20px 0;color:var(--muted);font-size:.9rem;text-align:center;">
+      searchList.innerHTML = kitsTopo + `<div style="padding:20px 0;color:var(--muted);font-size:.9rem;text-align:center;">
         Nenhum produto encontrado para "<b>${q}</b>".<br>
         <a href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent('Olá! Procuro: ' + q)}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a>
       </div>`;
@@ -1032,7 +1033,7 @@ async function filterProducts() {
       ? `Nenhum resultado exato — talvez você quis dizer:`
       : `<b>${filtered.length}</b> produto${filtered.length !== 1 ? 's' : ''} encontrado${filtered.length !== 1 ? 's' : ''}`;
 
-    searchList.innerHTML = filtered.map(p => {
+    searchList.innerHTML = kitsTopo + filtered.map(p => {
       const slug = p.slug || p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\+/g,' plus ').replace(/[^\w\s-]/g,' ').replace(/[\s_]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
       const eff = (p.price != null ? p.price : p.sale_price);
       const old = p.on_promo ? `<span style="display:block;font-size:.72rem;font-weight:400;color:var(--muted);text-decoration:line-through;text-align:right;">R$ ${p.sale_price.toFixed(2).replace('.',',')}</span>` : '';

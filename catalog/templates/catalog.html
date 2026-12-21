@@ -930,9 +930,10 @@ async function triggerFixedSearch() {
       filtered = findSimilarProducts(products, q, 6);
       isFallback = true;
     }
+    const kitsTopo = (typeof mtfKitsHtml === 'function') ? await mtfKitsHtml(q) : '';
     if (!filtered.length) {
       count.textContent = 'Nenhum produto encontrado';
-      list.innerHTML = `<div style="padding:20px 16px;color:var(--muted);font-size:.9rem;text-align:center;">Não encontramos "<b>${q}</b>". <a href="https://wa.me/${WA_NUMBER}?text=Olá! Procuro: ${encodeURIComponent(q)}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
+      list.innerHTML = kitsTopo + `<div style="padding:20px 16px;color:var(--muted);font-size:.9rem;text-align:center;">Não encontramos "<b>${q}</b>". <a href="https://wa.me/${WA_NUMBER}?text=Olá! Procuro: ${encodeURIComponent(q)}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
       box.style.display = 'block';
       box.scrollIntoView({behavior:'smooth', block:'start'});
       return;
@@ -940,7 +941,7 @@ async function triggerFixedSearch() {
     count.textContent = isFallback
       ? `Nenhum resultado exato para "${q}" — talvez você quis dizer:`
       : `${filtered.length} resultado${filtered.length !== 1 ? 's' : ''} para "${q}"`;
-    list.innerHTML = filtered.map(p => {
+    list.innerHTML = kitsTopo + filtered.map(p => {
       const slug = p.slug || p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\+/g,' plus ').replace(/[^\w\s-]/g,' ').replace(/[\s_]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
       const eff = (p.price != null ? p.price : p.sale_price); const oldp = p.on_promo ? `<span style="display:block;font-size:.7rem;font-weight:400;color:var(--muted);text-decoration:line-through;text-align:right;">R$ ${p.sale_price.toFixed(2).replace('.',',')}</span>` : ''; const price = p.sale_price ? `<span style="text-align:right;white-space:nowrap;">${oldp}<span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent);font-size:.95rem;">R$ ${eff.toFixed(2).replace('.',',')}</span></span>` : `<span style="color:var(--muted);font-size:.85rem;">Consulte</span>`;
       const img = p.image ? `<img loading="lazy" src="${imgProxy(p.image,88)}" style="width:44px;height:44px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:var(--bg);flex-shrink:0;">` : `<div style="width:44px;height:44px;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">📦</div>`;
@@ -987,12 +988,13 @@ async function quickSearchHandler(q) {
       isFallback = true;
     }
     if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, isFallback ? 0 : total, 'inicio', filtered);
+    const kitsTopo = (typeof mtfKitsHtml === 'function') ? await mtfKitsHtml(q) : '';
     if (!filtered.length) {
-      box.innerHTML = `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}?text=Ol%C3%A1!%20N%C3%A3o%20encontrei%20o%20produto%20que%20preciso." style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
+      box.innerHTML = kitsTopo + `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}?text=Ol%C3%A1!%20N%C3%A3o%20encontrei%20o%20produto%20que%20preciso." style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
       box.style.display = 'block';
       return;
     }
-    box.innerHTML = (isFallback ? `<div style="padding:8px 16px 2px;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;">Você quis dizer:</div>` : '') + filtered.map(p => {
+    box.innerHTML = kitsTopo + (isFallback ? `<div style="padding:8px 16px 2px;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;">Você quis dizer:</div>` : '') + filtered.map(p => {
       const slug = p.slug || p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\+/g,' plus ').replace(/[^\w\s-]/g,' ').replace(/[\s_]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
       const eff = (p.price != null ? p.price : p.sale_price); const oldp = p.on_promo ? `<span style="display:block;font-size:.7rem;font-weight:400;color:var(--muted);text-decoration:line-through;text-align:right;">R$ ${p.sale_price.toFixed(2).replace('.',',')}</span>` : ''; const price = p.sale_price ? `<span style="text-align:right;white-space:nowrap;">${oldp}<span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent);font-size:.88rem;">R$ ${eff.toFixed(2).replace('.',',')}</span></span>` : `<span style="color:var(--muted);font-size:.82rem;">Consulte</span>`;
       const img = p.image ? `<img loading="lazy" src="${imgProxy(p.image,72)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid var(--border);background:var(--bg);flex-shrink:0;">` : `<div style="width:36px;height:36px;border-radius:6px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;">📦</div>`;

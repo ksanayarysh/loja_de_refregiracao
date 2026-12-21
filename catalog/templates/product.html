@@ -1561,11 +1561,12 @@ async function quickSearchHandler(q) {
     const total = todos.length, isFallback = false;
     const filtered = todos.slice(0, 8);
     if (typeof mtfTrackSearch === 'function') mtfTrackSearch(q, total, 'produto', filtered);
+    const kitsTopo = (typeof mtfKitsHtml === 'function') ? await mtfKitsHtml(q) : '';
     if (!filtered.length) {
-      box.innerHTML = `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
+      box.innerHTML = kitsTopo + `<div style="padding:14px 16px;color:var(--muted);font-size:.88rem;">Nenhum produto encontrado. <a href="https://wa.me/${WA_NUMBER}" style="color:var(--accent);font-weight:700;" target="_blank">Pergunte no WhatsApp →</a></div>`;
       box.style.display = 'block'; return;
     }
-    box.innerHTML = filtered.map(p => {
+    box.innerHTML = kitsTopo + filtered.map(p => {
       const slug = p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s-]/g,' ').replace(/[\s_]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
       const eff = (p.price != null ? p.price : p.sale_price);
       const oldp = p.on_promo ? `<span style="display:block;font-size:.7rem;font-weight:400;color:var(--muted);text-decoration:line-through;text-align:right;">R$ ${p.sale_price.toFixed(2).replace('.',',')}</span>` : '';
