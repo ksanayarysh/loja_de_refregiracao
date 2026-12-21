@@ -1440,6 +1440,13 @@ async def product_page(request: Request, slug: str):
             compre_junto.append(rd)
             if len(compre_junto) >= 4:
                 break
+        if len(compre_junto) < 4:
+            # poucas vendas juntas: completa com as regras (mesma medida/marca/voltagem quando dá)
+            from compre_junto import sugestoes_regra
+            for pid in sugestoes_regra(product, rows, {r["id"] for r in compre_junto}, 4 - len(compre_junto)):
+                rd = dict(por_id[pid])
+                rd["slug"] = slugify(rd["name"])
+                compre_junto.append(rd)
         ids_cj = {r["id"] for r in compre_junto}
         related = [r for r in related if r["id"] not in ids_cj]
     except Exception:
