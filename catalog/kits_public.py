@@ -137,6 +137,14 @@ async def load_site_kits(kit_ids: list[int] | None = None) -> list[dict]:
     return out
 
 
+@router.get("/kit", include_in_schema=False)
+@router.get("/kit/", include_in_schema=False)
+async def kit_sem_id():
+    """/kit ou /kit/ sem o número (link cortado, digitado na mão): leva para a calculadora de kit em vez de 404."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/calculadora-instalacao", status_code=301)
+
+
 @router.get("/api/kits-site")
 async def api_kits_site():
     return JSONResponse(await load_site_kits(), headers={"Cache-Control": "public, max-age=60"})
