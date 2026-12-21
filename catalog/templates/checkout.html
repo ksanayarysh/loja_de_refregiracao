@@ -395,7 +395,7 @@ function kitSugEconomia() {
 function renderKitSug() {
   const box = $('kit-sug'); if (!box) return;
   const ec = Math.round(kitSugEconomia() * 100) / 100;
-  if (ec < 1) { box.classList.add('co-hidden'); return; }
+  if (ec < 5) { box.classList.add('co-hidden'); return; }   // só quando a economia vale a pena (R$ 5+)
   box.classList.remove('co-hidden');
   box.innerHTML = `🧰 <b>Você está montando um kit de instalação!</b> Comprando essas peças como kit, elas saem com <b>${String(KITSUG.pct).replace('.', ',')}% de desconto</b>: você economiza <b>${brl(ec)}</b>.
     <button type="button" onclick="aplicarKit()">Aplicar desconto de kit</button>`;
