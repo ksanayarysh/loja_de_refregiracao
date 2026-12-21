@@ -64,27 +64,34 @@ var MTF_STOP = {de:1,da:1,do:1,das:1,dos:1,para:1,pra:1,pro:1,com:1,e:1,a:1,o:1,
 /* sinônimos do jeito que o cliente fala -> como está no nome do produto */
 var MTF_SIN = {congelado:'freezer', congelados:'freezer', congelador:'freezer', refrigerador:'geladeira',
   lavadora:'maquina', lava:'maquina', ventilacao:'ventilador', ventilação:'ventilador', split:'ar', ac:'ar', acj:'ar', janela:'ar', ventoinha:'helice', helices:'helice',
-  cbb:'capacitor', cbb65:'capacitor', cbb61:'capacitor', cbb60:'capacitor', amperimetrico:'amperometrico'};
+  cbb:'capacitor', cbb65:'capacitor', cbb61:'capacitor', cbb60:'capacitor', amperimetrico:'amperometrico',
+  panqueca:'cobre', cano:'tubo', canos:'tubo', fio:'cabo', fios:'cabo', cabinho:'cabo'};
 /* busca com "kit", "instalação", "combo": mostra os NOSSOS kits (/kit/...) e a calculadora no topo dos resultados.
    Os kits não estão no /api/catalog (são montados na admin), por isso a busca normal não os acha. */
 var _mtfKits = null;
 async function mtfKitsHtml(q){
   var s = String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   var querKit = /(^|[^a-z])kit/.test(s), querInst = /instal/.test(s), querCombo = /combo|nitro/.test(s);
-  if (!querKit && !querInst && !querCombo) return '';
+  if (s.trim().length < 4 && !querKit) return '';               // "co", "se": ainda digitando
   try { if (!_mtfKits) { var r = await fetch('/api/kits-site'); _mtfKits = r.ok ? await r.json() : []; } } catch (e) { _mtfKits = []; }
   var esc = function(t){ return String(t || '').replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-  var ks = (_mtfKits || []).filter(function(k){
-    var n = String(k.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    var ehInst = /instal/.test(n);
-    return querKit && !querInst && !querCombo ? true : ((querInst && ehInst) || (querCombo && !ehInst));
+  var todos = _mtfKits || [];
+  var nm = function(k){ return String(k.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  // kit cujo NOME bate com a busca ("kit sensores ntc" -> Kit Sensores NTC...); a busca é a mesma do catálogo
+  var so = s.replace(/[^a-z]/g, '');
+  var achados = (so === 'kit' || so === 'kits') ? todos.slice() : (typeof mtfSearch === 'function')
+    ? mtfSearch(todos.map(function(k){ return {name: k.name, category: 'kit', description: '', _k: k}; }), q, 3).map(function(x){ return x._k; })
+    : [];
+  if (!achados.length) achados = todos.filter(function(k){
+    return (querInst && /instal/.test(nm(k))) || (querCombo && /combo|nitro/.test(nm(k)));
   });
+  var ks = achados;
   var linhas = ks.map(function(k){
     return '<a href="/kit/' + k.id + '/' + esc(k.slug) + '" style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #dbeafe;text-decoration:none;color:inherit;">' +
       '<span style="font-size:1.2rem;">🧰</span><span style="flex:1;min-width:0;font-weight:700;font-size:.88rem;">' + esc(k.name) + '</span>' +
       (k.total ? '<span style="font-family:\'DM Mono\',monospace;font-weight:700;color:var(--accent);font-size:.88rem;white-space:nowrap;">R$ ' + Number(k.total).toFixed(2).replace('.', ',') + '</span>' : '') + '</a>';
   }).join('');
-  var calc = (querKit || querInst) ? '<a href="/calculadora-instalacao" style="display:block;padding:9px 14px;border-top:1px solid #dbeafe;text-decoration:none;color:#1e3a8a;font-weight:700;font-size:.86rem;">📏 Monte o seu kit pela distância (calculadora) →</a>' : '';
+  var calc = (querInst || (querKit && ks.some(function(k){ return /instal/.test(nm(k)); }))) ? '<a href="/calculadora-instalacao" style="display:block;padding:9px 14px;border-top:1px solid #dbeafe;text-decoration:none;color:#1e3a8a;font-weight:700;font-size:.86rem;">📏 Monte o seu kit pela distância (calculadora) →</a>' : '';
   if (!linhas && !calc) return '';
   return '<div style="background:#eef6ff;border-bottom:1px solid #93c5fd;"><div style="padding:8px 14px 6px;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#1e3a8a;">Kits da MTF</div>' + linhas + calc + '</div>';
 }
