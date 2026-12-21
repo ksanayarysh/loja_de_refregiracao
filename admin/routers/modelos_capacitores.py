@@ -54,6 +54,17 @@ VENTILADOR = {
 }
 
 
+# texto antigo (gerado) dizia que serve em geladeira/freezer: capacitor duplo é de ar-condicionado split
+CORRIGIR = {
+    226: (" Compatível com diversos modelos de geladeiras, freezers e unidades de ar-condicionado, é a solução perfeita para quem procura confiabilidade e durabilidade.",
+          " Capacitor duplo de ar-condicionado split: a parte maior (35µF) é do compressor e a menor (2,5µF) do motor ventilador da condensadora."),
+    48: (" Este capacitor oferece compatibilidade com diversos modelos de refrigeradores, freezers e unidades de climatização, proporcionando melhor desempenho e maior durabilidade do equipamento.",
+         " Capacitor duplo de ar-condicionado split: a parte maior (30µF) é do compressor e a menor (2,5µF) do motor ventilador da condensadora."),
+    238: (" Compatível com diversos modelos de geladeiras, freezers e unidades de ar condicionado, o capacitor oferece maior durabilidade e eficiência energética.",
+          " Capacitor duplo de ar-condicionado split: a parte maior (55µF) é do compressor e a menor (2,5µF) do motor ventilador da condensadora."),
+}
+
+
 async def modelos_capacitores_uma_vez():
     try:
         async with engine.begin() as conn:
@@ -68,6 +79,8 @@ async def modelos_capacitores_uma_vez():
                 if not row or "capacitor" not in row[0].lower():
                     continue
                 desc = row[1]
+                if pid in CORRIGIR and CORRIGIR[pid][0] in desc:
+                    desc = desc.replace(*CORRIGIR[pid])
                 cod = MODELOS.get(pid, ("25906103",))[0]
                 if cod in desc:          # já tem (alguém colocou à mão)
                     continue
