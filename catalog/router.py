@@ -1426,6 +1426,25 @@ async def product_page(request: Request, slug: str):
             if len(related) >= 6:
                 break
 
+    # "quem comprou também levou": pares reais de vendas (compre_junto.py); só com preço e estoque
+    compre_junto = []
+    try:
+        from compre_junto import mapa_compre_junto
+        por_id = {r["id"]: r for r in rows}
+        for pid in (await mapa_compre_junto(engine)).get(product["id"], []):
+            r = por_id.get(pid)
+            if not r or not r.get("price") or float(r.get("current_stock") or 0) <= 0:
+                continue
+            rd = dict(r)
+            rd["slug"] = slugify(rd["name"])
+            compre_junto.append(rd)
+            if len(compre_junto) >= 4:
+                break
+        ids_cj = {r["id"] for r in compre_junto}
+        related = [r for r in related if r["id"] not in ids_cj]
+    except Exception:
+        compre_junto = []
+
     product.update(await _product_ids(product["id"]))
     product["sob_encomenda"] = (float(product.get("current_stock") or 0) <= 0
                                 and product["id"] in await _sob_encomenda_ids())
@@ -1475,6 +1494,7 @@ async def product_page(request: Request, slug: str):
         "pix_preco":     pix_preco,
         "seo":           seo,
         "related":       related,
+        "compre_junto":  compre_junto,
         "cat_slug":      slugify(product["category_name"]),
         "cat2_slug":     slugify(product["category2_name"]) if product.get("category2_name") else "",
         "ga_id":         GA_ID,
@@ -3206,6 +3226,7 @@ async def sitemap():
         add_url(f"{base}/product/{sl}", "0.8")
     try:
         from kits_public import load_site_kits
+        add_url(f"{base}/kits", "0.8")
         for k in await load_site_kits():
             add_url(f"{base}/kit/{k['id']}/{k['slug']}", "0.8")
     except Exception:
@@ -3445,6 +3466,7 @@ async def product_feed():
     <g:condition>new</g:condition>
     <g:brand>M.T.F Refrigeração</g:brand>
     <g:identifier_exists>no</g:identifier_exists>
+    <g:is_bundle>yes</g:is_bundle>
     <g:product_type>{escape(ptype_kit)}</g:product_type>
     <g:shipping_weight>{peso:.2f} kg</g:shipping_weight>
     <g:shipping_label>{rot}</g:shipping_label>

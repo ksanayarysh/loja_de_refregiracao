@@ -435,7 +435,7 @@
   }
 </style>
 <div class="section-wrap" id="kits-wrap" style="display:none;">
-  <div class="section-title">🧰 Kits com desconto</div>
+  <div class="section-title">🧰 Kits com desconto <a href="/kits" style="float:right;font-size:.8rem;font-weight:700;color:var(--accent);text-decoration:none;text-transform:none;letter-spacing:0;">Ver todos os kits →</a></div>
   <div class="kits-grid" id="kits-grid"></div>
 </div>
 
@@ -820,7 +820,8 @@ function kitMonteClick(origem) {
 fetch('/api/kits-site').then(r => r.json()).then(kits => {
   SITE_KITS = kits || [];
   if (!SITE_KITS.length) return;
-  document.getElementById('kits-grid').innerHTML = SITE_KITS.map(k => {
+  // na home só os 3 primeiros (ordem da admin); todos ficam em /kits
+  document.getElementById('kits-grid').innerHTML = SITE_KITS.slice(0, 3).map(k => {
     const thumbs = k.items.slice(0, 6).map(i => i.image
       ? `<img loading="lazy" src="${imgProxy(i.image, 92)}" alt="${kitEsc(i.name)}" title="${kitEsc(i.name)}">`
       : `<div class="kt-ph" title="${kitEsc(i.name)}">📦</div>`).join('');

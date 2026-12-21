@@ -12,7 +12,7 @@ Custo e margem NUNCA saem daqui (é público).
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -139,10 +139,45 @@ async def load_site_kits(kit_ids: list[int] | None = None) -> list[dict]:
 
 @router.get("/kit", include_in_schema=False)
 @router.get("/kit/", include_in_schema=False)
+@router.get("/kits/", include_in_schema=False)
 async def kit_sem_id():
-    """/kit ou /kit/ sem o número (link cortado, digitado na mão): leva para a calculadora de kit em vez de 404."""
+    """/kit ou /kit/ sem o número (link cortado, digitado na mão): leva para a página com todos os kits."""
     from fastapi.responses import RedirectResponse
-    return RedirectResponse("/calculadora-instalacao", status_code=301)
+    return RedirectResponse("/kits", status_code=301)
+
+
+# grupos da página /kits, pela palavra no nome do kit (a ordem aqui é a ordem na página)
+_GRUPOS_KITS = [
+    ("Instalação de ar-condicionado", ("instala",)),
+    ("Limpeza e higienização", ("higieniza", "limpeza")),
+    ("Manutenção e solda", ("manuten", "nitro", "combo", "solda")),
+    ("Sensores e peças de geladeira", ("sensor", "degelo", "geladeira", "refrigerador")),
+    ("Micro-ondas", ("micro-ondas", "microondas")),
+]
+
+
+def _grupo_kit(nome: str) -> str:
+    n = (nome or "").lower()
+    for titulo, chaves in _GRUPOS_KITS:
+        if any(c in n for c in chaves):
+            return titulo
+    return "Outros kits"
+
+
+@router.get("/kits", include_in_schema=False)
+async def kits_page(request: Request):
+    """Todos os kits do site, agrupados por tipo (a home mostra só alguns)."""
+    from dependencies import templates
+    from checkout import _page_ctx, _kit_cart_item
+    kits = await load_site_kits()
+    ordem = [t for t, _ in _GRUPOS_KITS] + ["Outros kits"]
+    grupos = {t: [] for t in ordem}
+    for k in kits:
+        grupos[_grupo_kit(k["name"])].append(k)
+    grupos = [(t, g) for t, g in grupos.items() if g]
+    carrinho = {k["id"]: _kit_cart_item(k) for k in kits}
+    return templates.TemplateResponse("kits.html", _page_ctx(request, grupos=grupos, n_kits=len(kits),
+                                                             kit_items=carrinho, active_page="kits"))
 
 
 @router.get("/api/kits-site")

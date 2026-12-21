@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kits com desconto — instalação, limpeza e manutenção | M.T.F Refrigeração</title>
+  <meta name="description" content="Kits prontos com desconto: instalação de ar-condicionado (tubo de cobre, esponjoso, suporte, cabo), limpeza, manutenção e peças de geladeira. Retire na loja (Av. Brasil, 6818 – Bonsucesso) ou receba no Rio.">
+  <link rel="canonical" href="{{ site_url }}/kits">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Kits com desconto | M.T.F Refrigeração">
+  <meta property="og:url" content="{{ site_url }}/kits">
+  {% include '_header_styles.html' %}
+  <style>
+    .ks-wrap{max-width:1100px;margin:0 auto;padding:22px 20px 80px;}
+    .ks-crumbs{font-size:.82rem;color:var(--muted);margin-bottom:10px;}
+    .ks-crumbs a{color:inherit;}
+    .ks-h1{font-size:1.6rem;font-weight:900;margin:0 0 6px;}
+    .ks-sub{color:var(--muted);margin:0 0 18px;line-height:1.45;}
+    .ks-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;}
+    .ks-nav a{font-size:.85rem;font-weight:700;text-decoration:none;color:var(--accent);background:var(--accent-l);border:1.5px solid var(--accent-b);border-radius:999px;padding:6px 12px;}
+    .ks-grupo{margin:26px 0 10px;font-size:1.1rem;font-weight:800;scroll-margin-top:80px;}
+    .ks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px;}
+    .ks-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;}
+    .ks-card:hover{border-color:var(--accent);}
+    .ks-save{position:absolute;top:-10px;right:14px;background:var(--accent);color:#fff;font-size:.74rem;font-weight:800;padding:4px 10px;border-radius:999px;}
+    .ks-banner{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;}
+    .ks-name{font-weight:800;font-size:1.02rem;line-height:1.3;color:inherit;text-decoration:none;padding-right:60px;}
+    .ks-thumbs{display:flex;gap:6px;flex-wrap:wrap;}
+    .ks-thumbs img,.ks-thumbs .ph{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
+    .ks-list{list-style:none;margin:0;padding:0;font-size:.84rem;display:flex;flex-direction:column;gap:3px;}
+    .ks-list li{display:grid;grid-template-columns:48px 1fr;gap:8px;}
+    .ks-list .q{text-align:right;font-family:'DM Mono',monospace;font-weight:700;white-space:nowrap;}
+    .ks-gift{display:inline-block;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:4px;}
+    .ks-price-row{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}
+    .ks-old{font-size:.8rem;color:var(--muted);text-decoration:line-through;}
+    .ks-price{font-family:'DM Mono',monospace;font-weight:700;font-size:1.45rem;color:var(--accent);}
+    .ks-car{font-size:.74rem;color:var(--muted);}
+    .ks-btns{display:flex;gap:8px;}
+    .ks-btns a,.ks-btns button{flex:1;text-align:center;padding:11px 8px;border-radius:10px;font-weight:700;font-size:.88rem;font-family:inherit;cursor:pointer;text-decoration:none;}
+    .ks-ver{background:var(--surface);color:var(--text);border:1.5px solid var(--text);}
+    .ks-add{background:var(--accent);color:#fff;border:none;}
+    .ks-monte{display:flex;flex-direction:column;justify-content:center;gap:8px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);border:none;}
+    .ks-monte b{color:#ffd400;}
+    .ks-ok{display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16a34a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.2);}
+    .ks-ok a{color:#fff;text-decoration:underline;margin-left:8px;}
+    @media(max-width:600px){.ks-wrap{padding:14px 16px 90px;}.ks-h1{font-size:1.3rem;}}
+  </style>
+</head>
+<body>
+{% include '_header.html' %}
+<div class="ks-wrap">
+  <div class="ks-crumbs"><a href="/">Início</a> › Kits</div>
+  <h1 class="ks-h1">🧰 Kits com desconto</h1>
+  <p class="ks-sub">Tudo o que o serviço precisa num pedido só, mais barato do que comprar as peças separadas. Retire na loja ou receba no Rio.</p>
+  {% if grupos|length > 1 %}
+  <nav class="ks-nav">
+    {% for titulo, g in grupos %}<a href="#g{{ loop.index }}">{{ titulo }} ({{ g|length }})</a>{% endfor %}
+    <a href="/calculadora-instalacao">📏 Monte o seu kit</a>
+  </nav>
+  {% endif %}
+
+  {% for titulo, g in grupos %}
+  <h2 class="ks-grupo" id="g{{ loop.index }}">{{ titulo }}</h2>
+  <div class="ks-grid">
+    {% for k in g %}
+    {% set url = '/kit/' ~ k.id ~ '/' ~ k.slug %}
+    <div class="ks-card">
+      {% if k.save >= 1 %}<div class="ks-save">Economize R$ {{ "%.2f"|format(k.save)|replace('.', ',') }}</div>{% endif %}
+      {% if k.banner %}<a href="{{ url }}"><img class="ks-banner" src="{{ k.banner | imgurl(700) }}" alt="{{ k.name }}" loading="lazy"></a>{% endif %}
+      <a class="ks-name" href="{{ url }}">{{ k.name }}</a>
+      {% if not k.banner %}
+      <a class="ks-thumbs" href="{{ url }}" style="text-decoration:none;">
+        {% for i in k['items'][:6] %}{% if i.image %}<img src="{{ i.image | imgurl(92) }}" alt="{{ i.name }}" title="{{ i.name }}" loading="lazy">{% else %}<span class="ph">📦</span>{% endif %}{% endfor %}
+      </a>
+      {% endif %}
+      <ul class="ks-list">
+        {% for i in k['items'] %}<li><span class="q">{{ '%g'|format(i.qty) }} {{ i.unit }}</span><span>{{ i.name }}{% if i.is_gift %}<span class="ks-gift">🎁 Brinde</span>{% endif %}</span></li>{% endfor %}
+      </ul>
+      <div class="ks-price-row">
+        <div>
+          {% if k.save >= 0.01 %}<div class="ks-old">Separado: R$ {{ "%.2f"|format(k.full_total)|replace('.', ',') }}</div>{% endif %}
+          <div class="ks-price">R$ {{ "%.2f"|format(k.total)|replace('.', ',') }}</div>
+        </div>
+        {% if k.car_only %}<div class="ks-car">🚗 Entrega de carro</div>{% endif %}
+      </div>
+      <div class="ks-btns">
+        <a class="ks-ver" href="{{ url }}">Ver o kit</a>
+        <button type="button" class="ks-add" onclick="ksAdd({{ k.id }}, this)">🛒 Adicionar</button>
+      </div>
+    </div>
+    {% endfor %}
+    {% if 'Instalação' in titulo %}
+    <a class="ks-card ks-monte" href="/calculadora-instalacao">
+      <div style="font-size:1.25rem;font-weight:900;line-height:1.15;">Quer montar o seu kit <b>com desconto?</b></div>
+      <div style="font-size:.9rem;opacity:.92;">Escolha a distância e as medidas do seu ar-condicionado — o desconto de kit entra na hora.</div>
+      <div style="font-weight:800;margin-top:6px;">Montar meu kit →</div>
+    </a>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if not grupos %}<p>Nenhum kit disponível no momento. <a href="/catalogo">Ver o catálogo</a></p>{% endif %}
+</div>
+<div class="ks-ok" id="ks-ok">✓ Kit no carrinho <a href="/checkout">Finalizar compra</a></div>
+{% include '_footer.html' %}
+<script>
+const KS_ITEMS = {{ kit_items | tojson }};
+function ksAdd(id, btn) {
+  const it = KS_ITEMS[id]; if (!it) return;
+  let cart = [];
+  try { cart = JSON.parse(localStorage.getItem('mtf_cart') || '[]'); } catch (e) {}
+  const ex = cart.find(i => i.kit_id === it.kit_id);
+  if (ex) ex.qty = (Number(ex.qty) || 0) + 1; else cart.push(Object.assign({}, it));
+  try { localStorage.setItem('mtf_cart', JSON.stringify(cart)); } catch (e) {}
+  if (typeof gtag === 'function') gtag('event', 'add_to_cart', { currency: 'BRL', value: it.price,
+    items: [{ item_id: it.id, item_name: it.name, price: it.price, quantity: 1 }] });
+  const c = document.getElementById('cartCount'); if (c) c.textContent = cart.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  if (btn) { btn.textContent = '✓ Adicionado'; setTimeout(() => { btn.textContent = '🛒 Adicionar'; }, 1500); }
+  const ok = document.getElementById('ks-ok'); ok.style.display = 'block'; setTimeout(() => { ok.style.display = 'none'; }, 4000);
+}
+if (typeof window.cartOpen !== 'function') window.cartOpen = function () { location.href = '/checkout'; };
+(function () {
+  let cart = []; try { cart = JSON.parse(localStorage.getItem('mtf_cart') || '[]'); } catch (e) {}
+  const c = document.getElementById('cartCount'); if (c) c.textContent = cart.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+})();
+</script>
+</body>
+</html>
