@@ -28,6 +28,7 @@ from routers.modelos_capacitores import modelos_capacitores_uma_vez
 from routers.descr_capacitores import descr_capacitores_uma_vez
 from routers.kits_novos import kits_novos_uma_vez
 from routers.reposicao import router as reposicao_router
+from routers.indicadores import router as indicadores_router
 try:   # se o arquivo não subir, a admin continua no ar (só sem o Lalamove do balcão)
     from routers.lalamove_balcao import router as lalamove_balcao_router
 except ImportError:
@@ -45,6 +46,7 @@ async def healthz():
 app.include_router(site_orders_router)
 app.include_router(tecnicos_router)
 app.include_router(reposicao_router)
+app.include_router(indicadores_router)
 app.include_router(reservas_router)
 app.include_router(pwa_router)
 

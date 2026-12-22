@@ -1,0 +1,105 @@
+{% extends '_base_admin.html' %}
+{% block title %}Indicadores — M.T.F{% endblock %}
+{% block extra_styles %}
+    h1{font-size:1.4rem;color:#111;margin-bottom:4px;}
+    .subtitle{color:#666;font-size:.88rem;margin-bottom:16px;line-height:1.45;}
+    .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:18px;}
+    .tile{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.06);}
+    .tile .l{font-size:.72rem;font-weight:800;color:#888;text-transform:uppercase;letter-spacing:.04em;}
+    .tile .v{font-size:1.45rem;font-weight:900;color:#111;margin-top:4px;font-variant-numeric:tabular-nums;}
+    .tile .d{font-size:.8rem;font-weight:700;margin-top:2px;}
+    .up{color:#15803d;} .down{color:#b91c1c;} .mut{color:#888;}
+    .card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:18px;overflow-x:auto;}
+    .card h2{font-size:1rem;font-weight:900;color:#111;margin:0 0 4px;}
+    .card .hint{font-size:.8rem;color:#888;margin:0 0 12px;line-height:1.4;}
+    table{width:100%;border-collapse:collapse;}
+    th{text-align:right;font-size:.7rem;font-weight:800;color:#888;text-transform:uppercase;padding:6px 8px;border-bottom:2px solid #f3f4f6;white-space:nowrap;}
+    th:first-child,td:first-child{text-align:left;}
+    td{padding:7px 8px;border-bottom:1px solid #f3f4f6;font-size:.86rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+    tr.atual td{color:#888;font-style:italic;}
+    .bar{display:inline-block;height:8px;background:#e2144a;border-radius:4px;vertical-align:middle;margin-left:6px;opacity:.75;}
+    .ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-weight:700;}
+    .desp{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid #f3f4f6;}
+    .desp label{font-size:.75rem;color:#555;font-weight:700;display:flex;flex-direction:column;gap:4px;}
+    .desp input{width:110px;padding:6px 8px;border:1px solid #ccc;border-radius:8px;}
+    .btn{padding:8px 14px;border-radius:8px;border:none;background:#e2144a;color:#fff;font-weight:800;cursor:pointer;}
+    .zero{color:#b91c1c;font-weight:800;}
+{% endblock %}
+{% block content %}
+<h1>📈 Indicadores</h1>
+<p class="subtitle">Pela «Meta» do Goldratt: <b>ganho</b> (vendas − custo do que foi vendido) tem que crescer, sem crescer o <b>dinheiro parado em estoque</b> e as <b>despesas</b>.
+O custo usa o preço de custo atual de cada produto; produto sem custo cadastrado conta como custo zero.</p>
+{% if ok %}<div class="ok">{{ ok }}</div>{% endif %}
+
+{% set a = sems[-2] %}{% set b = sems[-3] %}
+{% macro delta(x, y, inverso=False) %}{% set t = seta(x or 0, y or 0) %}{% if t %}<span class="{{ ('down' if inverso else 'up') if '▲' in t else ('up' if inverso else 'down') }}">{{ t }}</span> <span class="mut">vs semana anterior</span>{% endif %}{% endmacro %}
+<p class="subtitle" style="margin-bottom:8px;"><b>Semana passada: {{ a.sem.strftime('%d/%m') }}–{{ a.fim.strftime('%d/%m') }}</b></p>
+<div class="tiles">
+  <div class="tile"><div class="l">Ganho</div><div class="v">{{ brl(a.ganho) }}</div><div class="d">{{ delta(a.ganho, b.ganho) }}</div></div>
+  <div class="tile"><div class="l">Vendas</div><div class="v">{{ brl(a.receita) }}</div><div class="d">{{ delta(a.receita, b.receita) }}</div></div>
+  <div class="tile"><div class="l">Margem</div><div class="v">{{ '%.0f'|format(a.margem) ~ '%' if a.margem is not none else '—' }}</div><div class="d mut">anterior {{ '%.0f'|format(b.margem) ~ '%' if b.margem is not none else '—' }}</div></div>
+  <div class="tile"><div class="l">Ticket médio</div><div class="v">{{ brl(a.ticket) }}</div><div class="d">{{ delta(a.ticket, b.ticket) }}</div></div>
+  <div class="tile"><div class="l">Itens por compra</div><div class="v">{{ '%.1f'|format(a.itens) if a.itens else '—' }}</div><div class="d mut">anterior {{ '%.1f'|format(b.itens) if b.itens else '—' }}</div></div>
+  <div class="tile"><div class="l">Dinheiro em estoque</div><div class="v">{{ brl(a.estoque) }}</div><div class="d">{{ delta(a.estoque, b.estoque, True) }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Por semana</h2>
+  <p class="hint">Compra = itens lançados juntos (mesmo dia e pagamento, até 90 s entre eles). Estoque = quanto custou o que estava na prateleira no fim da semana. A semana atual (em cinza) ainda não terminou.</p>
+  {% set maxg = (sems | map(attribute='ganho') | max) or 1 %}
+  <table>
+    <tr><th>Semana</th><th>Vendas</th><th>Ganho</th><th>Margem</th><th>Compras</th><th>Ticket</th><th>Itens/compra</th><th>Estoque</th><th>Pedidos site</th><th>Pediram, não tinha</th></tr>
+    {% for w in sems|reverse %}
+    <tr class="{{ 'atual' if w.atual }}">
+      <td>{{ w.sem.strftime('%d/%m') }}–{{ w.fim.strftime('%d/%m') }}</td>
+      <td>{{ brl(w.receita) }}</td>
+      <td>{{ brl(w.ganho) }}<span class="bar" style="width:{{ [((w.ganho / maxg) * 60)|int, 0]|max }}px"></span></td>
+      <td>{{ '%.0f'|format(w.margem) ~ '%' if w.margem is not none else '—' }}</td>
+      <td>{{ w.compras }}</td>
+      <td>{{ brl(w.ticket) }}</td>
+      <td>{{ '%.1f'|format(w.itens) if w.itens else '—' }}</td>
+      <td>{{ brl(w.estoque) }}</td>
+      <td>{{ w.site or '' }}</td>
+      <td>{{ w.faltou or '' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Os {{ falta|length }} que mais dão ganho — dias zerados nos últimos 30 dias</h2>
+  <p class="hint">Cada dia zerado é venda perdida (o cliente vai em outra loja). Gás por kg conta as botijas fechadas. Produtos «não repor» e sob encomenda ficam de fora.</p>
+  <table>
+    <tr><th>Produto</th><th>Ganho 90 dias</th><th>Dias zerado</th><th>Último dia zerado</th></tr>
+    {% for f in falta %}
+    <tr><td><a href="/products/{{ f.product_id }}/edit" style="color:#111;text-decoration:none;font-weight:700;">{{ f.name }}</a></td>
+      <td>{{ brl(f.ganho) }}</td>
+      <td class="{{ 'zero' if f.dias_zero }}">{{ f.dias_zero or '—' }}</td>
+      <td>{{ f.ultimo_zero.strftime('%d/%m') if f.ultimo_zero else '' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card" id="meses">
+  <h2>Por mês: ganho − despesas = lucro</h2>
+  <p class="hint">Despesas lançadas à mão (aluguel, salários, Google Ads, outros). Sem despesas lançadas o lucro fica em branco.</p>
+  <table>
+    <tr><th>Mês</th><th>Vendas</th><th>Ganho</th><th>Despesas</th><th>Lucro</th><th>Google Ads</th></tr>
+    {% for m in meses|reverse %}
+    <tr><td>{{ m.mes.strftime('%m/%Y') }}</td><td>{{ brl(m.receita) }}</td><td>{{ brl(m.ganho) }}</td>
+      <td>{{ brl(m.total_desp) }}</td>
+      <td class="{{ 'down' if m.lucro is not none and m.lucro < 0 else '' }}" style="font-weight:800;">{{ brl(m.lucro) }}</td>
+      <td>{{ brl(m.despesas.ads) if m.despesas else '—' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% set atual = meses[-1] %}
+  <form class="desp" method="post" action="/reports/indicadores/despesas">
+    <label>Mês<input type="month" name="mes" value="{{ hoje.strftime('%Y-%m') }}" required></label>
+    <label>Aluguel<input name="aluguel" inputmode="decimal" placeholder="0,00" value="{{ ('%.2f'|format(atual.despesas.aluguel))|replace('.', ',') if atual.despesas else '' }}"></label>
+    <label>Salários<input name="salarios" inputmode="decimal" placeholder="0,00" value="{{ ('%.2f'|format(atual.despesas.salarios))|replace('.', ',') if atual.despesas else '' }}"></label>
+    <label>Google Ads<input name="ads" inputmode="decimal" placeholder="0,00" value="{{ ('%.2f'|format(atual.despesas.ads))|replace('.', ',') if atual.despesas else '' }}"></label>
+    <label>Outros<input name="outros" inputmode="decimal" placeholder="0,00" value="{{ ('%.2f'|format(atual.despesas.outros))|replace('.', ',') if atual.despesas else '' }}"></label>
+    <button class="btn" type="submit">Salvar despesas</button>
+  </form>
+</div>
+{% endblock %}

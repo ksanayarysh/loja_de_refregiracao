@@ -664,6 +664,9 @@ async def _send_daily_digest():
                     funil += texto_telegram_reposicao(await calcular_reposicao(conn), link_rep)
                     if datetime.now(BRT).day == 1:
                         funil += texto_telegram_encalhados(await calcular_encalhados(conn), link_rep + "#parados")
+                    if datetime.now(BRT).weekday() == 0:   # segunda: resumo da semana (indicadores_core.py)
+                        from indicadores_core import texto_telegram_semana
+                        funil += await texto_telegram_semana(conn, f"{ADMIN_URL.rstrip('/')}/reports/indicadores")
             except Exception:
                 _blog_log.exception("digest: reposição falhou")
             await _send_tg(
