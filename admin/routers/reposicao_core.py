@@ -40,13 +40,13 @@ async def calcular_reposicao(conn, prazo: int = PRAZO_PADRAO, cobertura: int = C
                           MAX(sold_at) FILTER (WHERE qty > 0) AS ultima
                      FROM sales_rel WHERE sold_at >= :d90 GROUP BY product_id),
              bot AS (SELECT b.linked_product_id AS pid, SUM(COALESCE(e.q, 0) * b.linked_qty) AS kg,
-                            MIN(b.name) AS nome_botija, MIN(b.linked_qty) AS kg_botija
+                            MIN(b.name) AS nome_botija, MIN(b.linked_qty) AS kg_botija, MIN(b.id) AS botija_id
                        FROM products b LEFT JOIN est e ON e.product_id = b.id
                       WHERE b.linked_product_id IS NOT NULL AND b.active GROUP BY b.linked_product_id)
         SELECT p.id, p.name, COALESCE(p.unit, 'un') AS unit, COALESCE(p.min_stock, 0) AS min_stock,
                COALESCE(p.cost_price, 0) AS custo, COALESCE(e.q, 0) AS estoque,
                COALESCE(v.v30, 0) AS v30, COALESCE(v.v90, 0) AS v90, COALESCE(v.dias90, 0) AS dias90, v.ultima,
-               COALESCE(bot.kg, 0) AS kg_botijas, bot.nome_botija, bot.kg_botija,
+               COALESCE(bot.kg, 0) AS kg_botijas, bot.nome_botija, bot.kg_botija, bot.botija_id,
                (p.linked_product_id IS NOT NULL) AS eh_botija
           FROM products p
           LEFT JOIN est e ON e.product_id = p.id
@@ -77,11 +77,13 @@ async def calcular_reposicao(conn, prazo: int = PRAZO_PADRAO, cobertura: int = C
             "dias": None if dias is None else int(dias), "v30": v30, "v90": v90,
             "ultima": r["ultima"], "custo": float(r["custo"]),
             "comprar_txt": _fmt_q(falta, r["unit"]) + " " + r["unit"],
+            "lista_id": r["id"], "comprar_qtd": _fmt_q(falta, r["unit"]),
             "tendencia": "↑" if v30 / 30 > v90 / 90 * 1.25 else ("↓" if v30 / 30 < v90 / 90 * 0.75 else ""),
         }
         if r["kg_botija"] and falta > 0:
             n = math.ceil(falta / float(r["kg_botija"]))
             item["comprar_txt"] = f"{n} botija{'s' if n > 1 else ''} ({r['nome_botija']})"
+            item["lista_id"], item["comprar_qtd"] = r["botija_id"], str(n)
         if falta <= 0:
             continue
         item["valor"] = falta * float(r["custo"])

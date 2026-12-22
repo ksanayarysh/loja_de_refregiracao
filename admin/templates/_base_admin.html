@@ -125,7 +125,7 @@
           <li><a href="/stock">Saldo</a></li>
           <li><a href="/stock/history">Histórico</a></li>
           <li><a href="/stock/new">+ Entrada</a></li>
-          <li><a href="/shopping-list">🛒 Lista de compras</a></li>
+          <li><a href="/shopping-list">🛒 Compras (a pedir / pedidos)</a></li>
           <li><a href="/faltas">❓ Pediram e não tinha</a></li>
         </ul>
       </li>
@@ -182,6 +182,26 @@
 </script>
 {% endblock %}
 <script>
+  // 🛒 «adicionar à lista de compras» sem sair da página (estoque, reposição…): manda por fetch e só muda o botão
+  document.addEventListener('submit', async function (e) {
+    const f = e.target;
+    if (!f.action || !/\/shopping-list\/add$/.test(f.action) || f.dataset.noajax) return;
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit],button:not([type])');
+    try {
+      const r = await fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'x-fetch': '1' } });
+      const j = await r.json();
+      if (btn) { btn.textContent = '✓'; btn.style.background = '#16a34a'; btn.style.color = '#fff'; btn.title = 'Na lista de compras'; }
+      let t = document.getElementById('sl-toast');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'sl-toast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 16px;border-radius:10px;font-weight:700;z-index:999;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+        document.body.appendChild(t);
+      }
+      t.innerHTML = (j.ja_estava ? 'Já estava na lista' : '✓ Adicionado à lista') + ` (${j.n}) · <a href="/shopping-list" style="color:#fda4af">ver lista</a>`;
+      t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, 3500);
+    } catch (err) { f.dataset.noajax = '1'; f.submit(); }
+  });
   // app no celular: registra o service worker (instalação + notificações)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

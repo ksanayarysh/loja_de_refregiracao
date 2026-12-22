@@ -474,7 +474,7 @@ async def stock_levels(_=Depends(basic_auth)):
         rows = res.mappings().all()
     return [dict(r) for r in rows]
 
-# ── SHOPPING LIST ──
+# ── SHOPPING LIST: a pedir → pedido (fornecedor, previsão) → recebido (entra no estoque) ──
 
 async def _ensure_shopping_list_table(conn):
     await conn.execute(text("""
@@ -488,118 +488,179 @@ async def _ensure_shopping_list_table(conn):
             bought_at TIMESTAMP
         )
     """))
+    for col in ("status TEXT NOT NULL DEFAULT 'pedir'", "fornecedor TEXT", "pedido_em DATE", "previsao DATE",
+                "unit_cost NUMERIC(12,2)", "qty_recebida NUMERIC(10,3)", "recebido_em TIMESTAMP"):
+        await conn.execute(text(f"ALTER TABLE shopping_list ADD COLUMN IF NOT EXISTS {col}"))
+    # itens marcados como comprados no sistema antigo: ficam no histórico (sem mexer no estoque)
+    await conn.execute(text("UPDATE shopping_list SET status='recebido', recebido_em=bought_at WHERE bought AND status='pedir'"))
+
+
+def _dec(v, default=None):
+    try:
+        d = Decimal(str(v).strip().replace("R$", "").replace(" ", "").replace(",", "."))
+        return d if d > 0 else default
+    except Exception:
+        return default
+
+
+def _quer_json(request: Request) -> bool:
+    return request.headers.get("x-fetch") == "1" or "application/json" in request.headers.get("accept", "")
 
 
 @router.get("/shopping-list", response_class=HTMLResponse)
-async def shopping_list_page(request: Request, _=Depends(basic_auth)):
+async def shopping_list_page(request: Request, aba: str = "pedir", _=Depends(basic_auth)):
     async with engine.begin() as conn:
         await _ensure_shopping_list_table(conn)
     async with engine.connect() as conn:
-        rows_res = await conn.execute(text("""
-            SELECT sl.id, sl.qty_needed, sl.note, sl.bought, sl.created_at, sl.bought_at,
-                   p.name AS product_name, p.unit,
-                   GREATEST(0, COALESCE(SUM(sm.qty), 0)) AS current_stock,
-                   p.min_stock
-            FROM shopping_list sl
-            JOIN products p ON p.id = sl.product_id
-            LEFT JOIN stock_movements sm ON sm.product_id = p.id
-            GROUP BY sl.id, sl.qty_needed, sl.note, sl.bought, sl.created_at, sl.bought_at,
-                     p.name, p.unit, p.min_stock
-            ORDER BY sl.bought ASC, sl.created_at DESC
-        """))
-        items = rows_res.mappings().all()
-        prods_res = await conn.execute(text("SELECT id, name, unit FROM products WHERE active=TRUE ORDER BY name"))
-        all_products = prods_res.mappings().all()
+        items = (await conn.execute(text("""
+            SELECT sl.*, p.name AS product_name, p.unit, p.cost_price, p.min_stock,
+                   GREATEST(0, COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id), 0)) AS current_stock
+              FROM shopping_list sl JOIN products p ON p.id = sl.product_id
+             WHERE sl.status IN ('pedir', 'pedido') OR sl.recebido_em >= NOW() - INTERVAL '30 days'
+             ORDER BY sl.created_at DESC
+        """))).mappings().all()
+        all_products = (await conn.execute(text("SELECT id, name, unit FROM products WHERE active=TRUE ORDER BY name"))).mappings().all()
+        fornecedores = [r[0] for r in (await conn.execute(text(
+            "SELECT fornecedor FROM shopping_list WHERE fornecedor IS NOT NULL GROUP BY fornecedor ORDER BY MAX(pedido_em) DESC LIMIT 15"))).all()]
+    pedir = [i for i in items if i["status"] == "pedir"]
+    pedidos = [i for i in items if i["status"] == "pedido"]
+    recebidos = sorted([i for i in items if i["status"] == "recebido"], key=lambda i: i["recebido_em"] or i["created_at"], reverse=True)
+    grupos = {}
+    for i in sorted(pedidos, key=lambda i: (i["previsao"] or date.max, i["fornecedor"] or "")):
+        grupos.setdefault((i["fornecedor"] or "Sem fornecedor", i["pedido_em"], i["previsao"]), []).append(i)
     return templates.TemplateResponse("shopping_list.html", {
-        "request": request,
-        "items": items,
-        "all_products": all_products,
-        "added": request.query_params.get("added") == "1",
-        "saved": request.query_params.get("saved") == "1",
+        "request": request, "aba": aba if aba in ("pedir", "pedidos", "recebidos") else "pedir",
+        "pedir": pedir, "grupos": list(grupos.items()), "n_pedidos": len(pedidos), "recebidos": recebidos,
+        "all_products": all_products, "fornecedores": fornecedores, "hoje": date.today(),
+        "msg": request.query_params.get("msg", ""),
     })
 
 
 @router.post("/shopping-list/add")
-async def shopping_list_add(
-    request: Request,
-    product_id: int = Form(...),
-    qty_needed: str = Form("1"),
-    note: str = Form(""),
-    _=Depends(basic_auth),
-):
-    try:
-        qty = Decimal(qty_needed.replace(",", "."))
-        if qty <= 0:
-            qty = Decimal("1")
-    except Exception:
-        qty = Decimal("1")
-
+async def shopping_list_add(request: Request, product_id: int = Form(...), qty_needed: str = Form("1"),
+                            note: str = Form(""), _=Depends(basic_auth)):
+    """Adiciona à lista «a pedir». Chamado por fetch (botão 🛒): responde JSON e a página não muda."""
+    qty = _dec(qty_needed, Decimal("1"))
     async with engine.begin() as conn:
         await _ensure_shopping_list_table(conn)
-        existing = await conn.execute(
-            text("SELECT id FROM shopping_list WHERE product_id=:pid AND bought=FALSE"),
-            {"pid": product_id}
-        )
-        row = existing.first()
+        row = (await conn.execute(text("SELECT id FROM shopping_list WHERE product_id=:pid AND status='pedir'"),
+                                  {"pid": product_id})).first()
+        ja = bool(row)
         if row:
-            await conn.execute(
-                text("UPDATE shopping_list SET qty_needed=:qty, note=:note WHERE id=:id"),
-                {"qty": qty, "note": note.strip() or None, "id": row[0]}
-            )
+            if note.strip() or qty_needed.strip() not in ("", "1"):
+                await conn.execute(text("UPDATE shopping_list SET qty_needed=:qty, note=COALESCE(:note, note) WHERE id=:id"),
+                                   {"qty": qty, "note": note.strip() or None, "id": row[0]})
         else:
-            await conn.execute(
-                text("INSERT INTO shopping_list (product_id, qty_needed, note) VALUES (:pid, :qty, :note)"),
-                {"pid": product_id, "qty": qty, "note": note.strip() or None}
-            )
-    return RedirectResponse("/shopping-list?added=1", status_code=303)
+            await conn.execute(text("INSERT INTO shopping_list (product_id, qty_needed, note) VALUES (:pid, :qty, :note)"),
+                               {"pid": product_id, "qty": qty, "note": note.strip() or None})
+        n = (await conn.execute(text("SELECT COUNT(*) FROM shopping_list WHERE status='pedir'"))).scalar()
+    if _quer_json(request):
+        return JSONResponse({"ok": True, "ja_estava": ja, "n": n})
+    return RedirectResponse("/shopping-list?msg=Produto adicionado", status_code=303)
+
+
+@router.post("/shopping-list/pedir")
+async def shopping_list_pedir(request: Request, _=Depends(basic_auth)):
+    """Marca os itens escolhidos como pedidos: fornecedor, previsão de chegada, qtd e custo de cada um."""
+    form = await request.form()
+    ids = [int(x) for x in form.getlist("item_id") if str(x).isdigit()]
+    if not ids:
+        return RedirectResponse("/shopping-list?msg=Escolha pelo menos um item", status_code=303)
+    fornecedor = (form.get("fornecedor") or "").strip() or None
+    previsao = _parse_date(form.get("previsao") or "") if form.get("previsao") else None
+    async with engine.begin() as conn:
+        await _ensure_shopping_list_table(conn)
+        for i in ids:
+            await conn.execute(text("""
+                UPDATE shopping_list SET status='pedido', fornecedor=:f, pedido_em=CURRENT_DATE, previsao=:p,
+                       qty_needed=COALESCE(:q, qty_needed), unit_cost=:c
+                 WHERE id=:id AND status='pedir'"""),
+                {"f": fornecedor, "p": previsao, "q": _dec(form.get(f"qty_{i}")), "c": _dec(form.get(f"cost_{i}")), "id": i})
+    return RedirectResponse(f"/shopping-list?aba=pedidos&msg={len(ids)} item(s) marcado(s) como pedido", status_code=303)
+
+
+async def _receber(conn, item_id: int, qty=None, cost=None) -> str:
+    """Dá entrada no estoque (movimento «entrada» com custo) e fecha o item. Chegou menos: o resto continua pedido."""
+    it = (await conn.execute(text("""SELECT sl.*, p.name FROM shopping_list sl JOIN products p ON p.id=sl.product_id
+                                     WHERE sl.id=:id AND sl.status='pedido' FOR UPDATE"""), {"id": item_id})).mappings().first()
+    if not it:
+        return ""
+    pedido = Decimal(it["qty_needed"])
+    qty = qty or pedido
+    cost = cost or (Decimal(it["unit_cost"]) if it["unit_cost"] else None)
+    nota = "Pedido" + (f" {it['fornecedor']}" if it["fornecedor"] else "") + (f" de {it['pedido_em'].strftime('%d/%m')}" if it["pedido_em"] else "")
+    await conn.execute(text("""INSERT INTO stock_movements (product_id, qty, unit_cost, movement_type, note, moved_at)
+                               VALUES (:p, :q, :c, 'entrada', :n, CURRENT_DATE)"""),
+                       {"p": it["product_id"], "q": qty, "c": cost, "n": nota})
+    if cost:
+        await conn.execute(text("UPDATE products SET cost_price=:c, cost_estimado=FALSE WHERE id=:id"),
+                           {"c": cost, "id": it["product_id"]})
+    if qty < pedido:
+        await conn.execute(text("UPDATE shopping_list SET qty_needed=:r WHERE id=:id"), {"r": pedido - qty, "id": item_id})
+        await conn.execute(text("""INSERT INTO shopping_list (product_id, qty_needed, note, status, fornecedor, pedido_em, previsao,
+                                   unit_cost, qty_recebida, recebido_em, bought, bought_at)
+                                   VALUES (:p, :q, :n, 'recebido', :f, :pe, :pv, :c, :q, NOW(), TRUE, NOW())"""),
+                           {"p": it["product_id"], "q": qty, "n": it["note"], "f": it["fornecedor"], "pe": it["pedido_em"],
+                            "pv": it["previsao"], "c": cost})
+    else:
+        await conn.execute(text("""UPDATE shopping_list SET status='recebido', qty_recebida=:q, unit_cost=:c,
+                                   recebido_em=NOW(), bought=TRUE, bought_at=NOW() WHERE id=:id"""),
+                           {"q": qty, "c": cost, "id": item_id})
+    q = f"{qty.normalize():f}".replace(".", ",")
+    return f"{it['name']}: +{q} no estoque"
+
+
+@router.post("/shopping-list/{item_id}/receber")
+async def shopping_list_receber(item_id: int, qty: str = Form(""), unit_cost: str = Form(""), _=Depends(basic_auth)):
+    async with engine.begin() as conn:
+        msg = await _receber(conn, item_id, _dec(qty), _dec(unit_cost))
+    return RedirectResponse(f"/shopping-list?aba=pedidos&msg={msg or 'Item já recebido'}", status_code=303)
+
+
+@router.post("/shopping-list/receber-todos")
+async def shopping_list_receber_todos(request: Request, _=Depends(basic_auth)):
+    form = await request.form()
+    ids = [int(x) for x in form.getlist("item_id") if str(x).isdigit()]
+    n = 0
+    async with engine.begin() as conn:
+        for i in ids:
+            if await _receber(conn, i):
+                n += 1
+    return RedirectResponse(f"/shopping-list?aba=pedidos&msg={n} item(s) recebido(s) e lançado(s) no estoque", status_code=303)
+
+
+@router.post("/shopping-list/{item_id}/voltar")
+async def shopping_list_voltar(item_id: int, _=Depends(basic_auth)):
+    """Pedido cancelado: volta para «a pedir»."""
+    async with engine.begin() as conn:
+        await conn.execute(text("""UPDATE shopping_list SET status='pedir', fornecedor=NULL, pedido_em=NULL, previsao=NULL
+                                   WHERE id=:id AND status='pedido'"""), {"id": item_id})
+    return RedirectResponse("/shopping-list?aba=pedidos&msg=Voltou para a lista a pedir", status_code=303)
 
 
 @router.post("/shopping-list/{item_id}/toggle")
 async def shopping_list_toggle(item_id: int, _=Depends(basic_auth)):
-    async with engine.begin() as conn:
-        await conn.execute(text("""
-            UPDATE shopping_list
-            SET bought = NOT bought,
-                bought_at = CASE WHEN NOT bought THEN NOW() ELSE NULL END
-            WHERE id = :id
-        """), {"id": item_id})
     return RedirectResponse("/shopping-list", status_code=303)
 
 
 @router.post("/shopping-list/{item_id}/delete")
-async def shopping_list_delete(item_id: int, _=Depends(basic_auth)):
+async def shopping_list_delete(request: Request, item_id: int, _=Depends(basic_auth)):
     async with engine.begin() as conn:
-        await conn.execute(text("DELETE FROM shopping_list WHERE id=:id"), {"id": item_id})
-    return RedirectResponse("/shopping-list", status_code=303)
+        await conn.execute(text("DELETE FROM shopping_list WHERE id=:id AND status <> 'recebido'"), {"id": item_id})
+    if _quer_json(request):
+        return JSONResponse({"ok": True})
+    return RedirectResponse("/shopping-list?msg=Removido", status_code=303)
 
 
 @router.post("/shopping-list/{item_id}/edit")
-async def shopping_list_edit(
-    item_id: int,
-    qty_needed: str = Form(...),
-    note: str = Form(""),
-    _=Depends(basic_auth),
-):
-    try:
-        qty = Decimal(qty_needed.replace(",", "."))
-        if qty <= 0:
-            qty = Decimal("1")
-    except Exception:
-        qty = Decimal("1")
+async def shopping_list_edit(request: Request, item_id: int, qty_needed: str = Form(...), note: str = Form(""),
+                             _=Depends(basic_auth)):
     async with engine.begin() as conn:
-        await conn.execute(
-            text("UPDATE shopping_list SET qty_needed=:qty, note=:note WHERE id=:id"),
-            {"qty": qty, "note": note.strip() or None, "id": item_id}
-        )
-    return RedirectResponse("/shopping-list?saved=1", status_code=303)
-
-
-@router.post("/shopping-list/clear-bought")
-async def shopping_list_clear_bought(_=Depends(basic_auth)):
-    async with engine.begin() as conn:
-        await conn.execute(text("DELETE FROM shopping_list WHERE bought=TRUE"))
-    return RedirectResponse("/shopping-list", status_code=303)
-
+        await conn.execute(text("UPDATE shopping_list SET qty_needed=:qty, note=:note WHERE id=:id"),
+                           {"qty": _dec(qty_needed, Decimal("1")), "note": note.strip() or None, "id": item_id})
+    if _quer_json(request):
+        return JSONResponse({"ok": True})
+    return RedirectResponse("/shopping-list?msg=Salvo", status_code=303)
 
 
 @router.get("/api/catalog")

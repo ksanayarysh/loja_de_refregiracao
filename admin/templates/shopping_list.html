@@ -1,200 +1,189 @@
 {% extends '_base_admin.html' %}
-{% block title %}Lista de compras — M.T.F{% endblock %}
+{% block title %}Compras — M.T.F{% endblock %}
 {% block extra_styles %}
-    .card{background:#fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:20px;}
+    .card{background:#fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:18px;margin-bottom:16px;}
     h1{font-size:1.4rem;margin-bottom:4px;color:#111;}
-    .subtitle{font-size:.88rem;color:#888;margin-bottom:18px;}
-    .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:#111827;color:#fff;text-decoration:none;font-weight:800;border:none;cursor:pointer;font-size:.88rem;font-family:inherit;}
-    .btn:hover{background:#374151;}
-    .btn.danger{background:#fff;color:#dc2626;border:1px solid #fca5a5;}
-    .btn.danger:hover{background:#dc2626;color:#fff;}
-    .btn.secondary{background:#fff;color:#E2144A;border:1px solid #ccc;}
-    .btn.secondary:hover{background:#f9fafb;}
-    .btn.wa{background:#25D366;color:#fff;border:none;}
-    .btn.wa:hover{background:#1ebe5d;}
+    .subtitle{font-size:.86rem;color:#888;margin-bottom:14px;}
+    .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+    .tabs a{padding:9px 16px;border-radius:10px;background:#fff;border:1.5px solid #ddd;color:#111;font-weight:800;text-decoration:none;font-size:.9rem;}
+    .tabs a.on{background:#111827;border-color:#111827;color:#fff;}
+    .tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:#E2144A;color:#fff;font-size:.75rem;text-align:center;}
     .ok-banner{background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46;padding:10px 14px;border-radius:8px;font-weight:800;margin-bottom:14px;}
-
-    /* Add form */
-    .add-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:bisque;padding:14px;border-radius:10px;margin-bottom:20px;}
-    .add-form select,.add-form input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.88rem;font-family:inherit;background:#fff;height:36px;box-sizing:border-box;}
-    .add-form select{flex:2;min-width:160px;}
-    .add-form .qty-input{width:90px;}
-    .add-form .note-input{flex:1;min-width:120px;}
-    .add-form label{font-size:.78rem;font-weight:800;color:#555;display:block;margin-bottom:3px;}
-    .add-form .field{display:flex;flex-direction:column;}
-
-    /* List */
-    .section-title{font-size:.78rem;font-weight:900;text-transform:uppercase;letter-spacing:.07em;color:#888;margin:16px 0 8px;}
-    .item-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f0f0f0;}
-    .item-row:last-child{border-bottom:none;}
-    .item-check{width:22px;height:22px;border-radius:6px;border:2px solid #ccc;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,border-color .15s;}
-    .item-check.checked{background:#16a34a;border-color:#16a34a;color:#fff;}
-    .item-info{flex:1;min-width:0;}
-    .item-name{font-weight:800;font-size:.95rem;color:#111;}
-    .item-name.done{text-decoration:line-through;color:#aaa;}
-    .item-meta{font-size:.8rem;color:#888;margin-top:2px;}
-    .item-stock{font-size:.78rem;font-weight:700;}
-    .stock-ok{color:#16a34a;}.stock-low{color:#d97706;}.stock-zero{color:#dc2626;}
-    .item-edit{display:flex;align-items:center;gap:6px;}
-    .inline-qty{width:70px;padding:5px 7px;border-radius:6px;border:1px solid #ccc;font-size:.85rem;font-family:inherit;text-align:center;}
-    .inline-note{width:130px;padding:5px 7px;border-radius:6px;border:1px solid #ccc;font-size:.82rem;font-family:inherit;}
-    .save-btn{padding:5px 10px;border-radius:6px;background:#111827;color:#fff;border:none;cursor:pointer;font-size:.8rem;font-weight:800;font-family:inherit;}
-    .save-btn:hover{background:#374151;}
-    .del-btn{padding:5px 8px;border-radius:6px;background:#fff;border:1px solid #fca5a5;color:#dc2626;font-size:.8rem;cursor:pointer;font-family:inherit;}
-    .del-btn:hover{background:#dc2626;color:#fff;}
-    .empty{padding:30px;text-align:center;color:#aaa;font-size:.95rem;}
-    .actions-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;background:#111827;color:#fff;text-decoration:none;font-weight:800;border:none;cursor:pointer;font-size:.88rem;font-family:inherit;}
+    .btn.red{background:#E2144A;} .btn.green{background:#16a34a;} .btn.wa{background:#25D366;}
+    .btn.light{background:#fff;color:#111;border:1px solid #ccc;}
+    .mini{padding:5px 9px;border-radius:7px;border:1px solid #ccc;background:#fff;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit;}
+    .mini.del{border-color:#fca5a5;color:#dc2626;}
+    .add-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:bisque;padding:12px;border-radius:10px;}
+    .add-form select,.add-form input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.88rem;font-family:inherit;background:#fff;height:38px;box-sizing:border-box;}
+    .add-form label{font-size:.75rem;font-weight:800;color:#555;display:block;margin-bottom:3px;}
+    table{width:100%;border-collapse:collapse;}
+    th{text-align:left;font-size:.7rem;font-weight:800;color:#888;text-transform:uppercase;padding:6px;border-bottom:2px solid #f3f4f6;white-space:nowrap;}
+    td{padding:8px 6px;border-bottom:1px solid #f3f4f6;font-size:.88rem;vertical-align:middle;}
+    td.n{text-align:right;white-space:nowrap;}
+    .pname{font-weight:800;color:#111;}
+    .meta{font-size:.76rem;color:#888;margin-top:2px;}
+    .zero{color:#dc2626;font-weight:800;} .low{color:#d97706;font-weight:800;}
+    .in-s{width:72px;padding:6px;border:1px solid #ccc;border-radius:7px;font-family:inherit;font-size:.85rem;text-align:right;}
+    .chk{width:20px;height:20px;accent-color:#E2144A;}
+    .pedir-bar{position:sticky;bottom:0;background:#fff;border-top:2px solid #E2144A;padding:12px;margin:12px -18px -18px;border-radius:0 0 14px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+    .pedir-bar label{font-size:.75rem;font-weight:800;color:#555;display:flex;flex-direction:column;gap:3px;}
+    .pedir-bar input{padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-family:inherit;height:38px;box-sizing:border-box;}
+    .quick{display:flex;gap:4px;}
+    .quick button{padding:6px 8px;border-radius:7px;border:1px solid #ccc;background:#fff;font-size:.75rem;font-weight:700;cursor:pointer;}
+    .grupo-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;}
+    .grupo-h .f{font-weight:900;font-size:1.05rem;}
+    .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:800;}
+    .tag.late{background:#fee2e2;color:#b91c1c;} .tag.soon{background:#fef3c7;color:#92400e;} .tag.ok{background:#ecfdf5;color:#065f46;} .tag.none{background:#f3f4f6;color:#555;}
+    .rec-form{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap;}
+    .empty{padding:24px;text-align:center;color:#aaa;}
+    .toast{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 16px;border-radius:10px;font-weight:700;z-index:99;}
+    .show-m{display:none;}
+    @media(max-width:700px){ .hide-m{display:none;} .show-m{display:inline;} .in-s{width:60px;} }
 {% endblock %}
 
 {% block content %}
-<div class="card">
-  <h1>🛒 Lista de compras</h1>
-  <p class="subtitle">Produtos para repor no estoque · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ ver o que pediram e não tinha</a></p>
+<h1>🛒 Compras</h1>
+<p class="subtitle">A pedir → pedido (onde e quando chega) → chegou (entra direto no estoque) · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ pediram e não tinha</a> · <a href="/reports/reposicao" style="color:#E2144A;font-weight:800">🛒 reposição sugerida</a></p>
+{% if msg %}<div class="ok-banner">✅ {{ msg }}</div>{% endif %}
 
-  {% if added %}<div class="ok-banner">✅ Produto adicionado à lista.</div>{% endif %}
-  {% if saved %}<div class="ok-banner">💾 Alterações salvas.</div>{% endif %}
-
-  <!-- ADD FORM -->
-  <form method="post" action="/shopping-list/add">
-    <div class="add-form">
-      <div class="field" style="flex:2;min-width:160px;">
-        <label>Produto</label>
-        <select name="product_id" required>
-          <option value="">Selecionar produto…</option>
-          {% for p in all_products %}
-            <option value="{{ p.id }}">{{ p.name }} ({{ p.unit }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label>Qtd</label>
-        <input class="qty-input" type="text" name="qty_needed" value="1" placeholder="Qtd">
-      </div>
-      <div class="field" style="flex:1;min-width:120px;">
-        <label>Obs.</label>
-        <input class="note-input" type="text" name="note" placeholder="Opcional…">
-      </div>
-      <button type="submit" class="btn" style="margin-top:18px;">+ Adicionar</button>
-    </div>
-  </form>
-
-  <!-- TOP ACTIONS -->
-  <div class="actions-top">
-    <button class="btn wa" id="btn-wa" onclick="sendWhatsApp()">📲 Enviar no WhatsApp</button>
-    {% set bought_count = items | selectattr('bought') | list | length %}
-    {% if bought_count > 0 %}
-    <form method="post" action="/shopping-list/clear-bought" onsubmit="return confirm('Remover {{ bought_count }} item(s) comprado(s)?')">
-      <button type="submit" class="btn danger">🗑 Limpar comprados ({{ bought_count }})</button>
-    </form>
-    {% endif %}
-  </div>
-
-  <!-- LIST -->
-  {% set pending = items | rejectattr('bought') | list %}
-  {% set done    = items | selectattr('bought') | list %}
-
-  {% if not items %}
-    <div class="empty">Lista vazia — adicione produtos acima 👆</div>
-  {% else %}
-
-    {% if pending %}
-      <div class="section-title">⏳ Para comprar ({{ pending|length }})</div>
-      {% for item in pending %}
-        <div class="item-row" id="row-{{ item.id }}">
-          <!-- toggle bought -->
-          <form method="post" action="/shopping-list/{{ item.id }}/toggle" style="margin:0">
-            <button type="submit" class="item-check" title="Marcar como comprado">✓</button>
-          </form>
-
-          <div class="item-info">
-            <div class="item-name">{{ item.product_name }}</div>
-            <div class="item-meta">
-              {% set cs = item.current_stock | float %}
-              {% set ms = item.min_stock | float if item.min_stock else 0 %}
-              Estoque atual:
-              {% if cs <= 0 %}
-                <span class="item-stock stock-zero">{{ cs | int }} {{ item.unit }}</span>
-              {% elif cs <= ms %}
-                <span class="item-stock stock-low">{{ cs | round(3) }} {{ item.unit }}</span>
-              {% else %}
-                <span class="item-stock stock-ok">{{ cs | round(3) }} {{ item.unit }}</span>
-              {% endif %}
-              {% if item.note %} · <em>{{ item.note }}</em>{% endif %}
-            </div>
-          </div>
-
-          <!-- inline edit -->
-          <form method="post" action="/shopping-list/{{ item.id }}/edit" class="item-edit">
-            <input class="inline-qty" type="text" name="qty_needed"
-                   value="{{ item.qty_needed | float | round(3) }}" title="Qtd necessária">
-            <span style="font-size:.78rem;color:#888;">{{ item.unit }}</span>
-            <input class="inline-note" type="text" name="note"
-                   value="{{ item.note or '' }}" placeholder="Obs…">
-            <button class="save-btn" type="submit">💾</button>
-          </form>
-
-          <!-- delete -->
-          <form method="post" action="/shopping-list/{{ item.id }}/delete"
-                onsubmit="return confirm('Remover da lista?')" style="margin:0">
-            <button class="del-btn" type="submit">🗑</button>
-          </form>
-        </div>
-      {% endfor %}
-    {% endif %}
-
-    {% if done %}
-      <div class="section-title" style="margin-top:20px;">✅ Comprados ({{ done|length }})</div>
-      {% for item in done %}
-        <div class="item-row" style="opacity:.55;" id="row-{{ item.id }}">
-          <form method="post" action="/shopping-list/{{ item.id }}/toggle" style="margin:0">
-            <button type="submit" class="item-check checked" title="Desmarcar">✓</button>
-          </form>
-          <div class="item-info">
-            <div class="item-name done">{{ item.product_name }}</div>
-            <div class="item-meta">
-              {{ item.qty_needed | float | round(3) }} {{ item.unit }}
-              {% if item.bought_at %} · comprado {{ item.bought_at.strftime('%d/%m %H:%M') }}{% endif %}
-              {% if item.note %} · <em>{{ item.note }}</em>{% endif %}
-            </div>
-          </div>
-          <form method="post" action="/shopping-list/{{ item.id }}/delete"
-                onsubmit="return confirm('Remover da lista?')" style="margin:0;margin-left:auto">
-            <button class="del-btn" type="submit">🗑</button>
-          </form>
-        </div>
-      {% endfor %}
-    {% endif %}
-
-  {% endif %}
+<div class="tabs">
+  <a href="?aba=pedir" class="{{ 'on' if aba == 'pedir' }}">📝 A pedir<span class="n">{{ pedir|length }}</span></a>
+  <a href="?aba=pedidos" class="{{ 'on' if aba == 'pedidos' }}">🚚 Pedidos<span class="n">{{ n_pedidos }}</span></a>
+  <a href="?aba=recebidos" class="{{ 'on' if aba == 'recebidos' }}">✅ Chegaram (30 dias)</a>
 </div>
 
+{% if aba == 'pedir' %}
+<div class="card">
+  <form method="post" action="/shopping-list/add" data-noajax="1">
+    <div class="add-form">
+      <div style="flex:2;min-width:180px;"><label>Produto</label>
+        <select name="product_id" required style="width:100%;"><option value="">Selecionar produto…</option>
+          {% for p in all_products %}<option value="{{ p.id }}">{{ p.name }} ({{ p.unit }})</option>{% endfor %}
+        </select></div>
+      <div><label>Qtd</label><input type="text" name="qty_needed" value="1" style="width:80px;"></div>
+      <div style="flex:1;min-width:120px;"><label>Obs.</label><input type="text" name="note" placeholder="Opcional…" style="width:100%;"></div>
+      <button type="submit" class="btn">+ Adicionar</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+{% if pedir %}
+<form method="post" action="/shopping-list/pedir" id="form-pedir">
+  <table>
+    <tr><th><input type="checkbox" class="chk" onclick="document.querySelectorAll('.chk-item').forEach(c=>c.checked=this.checked)"></th>
+      <th>Produto</th><th class="hide-m" style="text-align:right">Estoque</th><th style="text-align:right">Qtd</th><th style="text-align:right">Custo un.</th><th></th></tr>
+    {% for i in pedir %}
+    {% set cs = i.current_stock|float %}{% set ms = (i.min_stock or 0)|float %}
+    <tr id="row-{{ i.id }}">
+      <td><input type="checkbox" class="chk chk-item" name="item_id" value="{{ i.id }}"></td>
+      <td><div class="pname">{{ i.product_name }}</div>
+        <div class="meta">{{ i.created_at.strftime('%d/%m') }}{% if i.note %} · <em>{{ i.note }}</em>{% endif %}
+          <span class="show-m {{ 'zero' if cs <= 0 else ('low' if cs <= ms else '') }}" style="margin-left:4px;">· tem {{ '%g'|format(cs) }} {{ i.unit }}</span></div></td>
+      <td class="n hide-m {{ 'zero' if cs <= 0 else ('low' if cs <= ms else '') }}">{{ '%g'|format(cs) }} {{ i.unit }}</td>
+      <td class="n"><input class="in-s" name="qty_{{ i.id }}" value="{{ '%g'|format(i.qty_needed|float) }}" inputmode="decimal"> <span class="meta">{{ i.unit }}</span></td>
+      <td class="n"><input class="in-s" name="cost_{{ i.id }}" value="{{ ('%.2f'|format(i.cost_price|float))|replace('.', ',') if i.cost_price else '' }}" placeholder="R$" inputmode="decimal"></td>
+      <td class="n"><button type="button" class="mini del" onclick="tirar({{ i.id }})" title="Tirar da lista">🗑</button></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="pedir-bar">
+    <label>Fornecedor / onde
+      <input name="fornecedor" list="forn-list" placeholder="Eletrofrigor, Dufrio, ML…" style="min-width:180px;"></label>
+    <datalist id="forn-list">{% for f in fornecedores %}<option value="{{ f }}">{% endfor %}</datalist>
+    <label>Previsão de chegada
+      <input type="date" name="previsao" id="previsao" min="{{ hoje.isoformat() }}"></label>
+    <div class="quick"><button type="button" onclick="prev(0)">hoje</button><button type="button" onclick="prev(1)">+1</button><button type="button" onclick="prev(3)">+3</button><button type="button" onclick="prev(7)">+7</button><button type="button" onclick="prev(15)">+15</button></div>
+    <button type="submit" class="btn red" onclick="if(!document.querySelector('.chk-item:checked')){alert('Marque os itens que você pediu');return false;}">🚚 Marcar como pedido</button>
+    <button type="button" class="btn wa" onclick="enviarWA()">📲 WhatsApp</button>
+  </div>
+</form>
+{% else %}<div class="empty">Nada a pedir. Use o 🛒 no estoque ou na reposição para adicionar.</div>{% endif %}
+</div>
+
+{% elif aba == 'pedidos' %}
+{% for (forn, pedido_em, previsao), itens in grupos %}
+{% set dias = (previsao - hoje).days if previsao else none %}
+<div class="card">
+  <div class="grupo-h">
+    <div><div class="f">🏪 {{ forn }}</div>
+      <div class="meta">Pedido {{ pedido_em.strftime('%d/%m') if pedido_em else '' }}{% if previsao %} · previsão {{ previsao.strftime('%d/%m') }}{% endif %}</div></div>
+    <div>
+      {% if dias is none %}<span class="tag none">sem previsão</span>
+      {% elif dias < 0 %}<span class="tag late">⚠️ atrasado {{ -dias }} dia{{ 's' if dias < -1 }}</span>
+      {% elif dias == 0 %}<span class="tag soon">chega hoje</span>
+      {% elif dias <= 2 %}<span class="tag soon">chega em {{ dias }} dia{{ 's' if dias > 1 }}</span>
+      {% else %}<span class="tag ok">chega em {{ dias }} dias</span>{% endif %}
+    </div>
+  </div>
+  <table>
+    <tr><th>Produto</th><th style="text-align:right">Pedido</th><th style="text-align:right">Chegou: qtd / custo</th></tr>
+    {% for i in itens %}
+    <tr>
+      <td><div class="pname">{{ i.product_name }}</div>{% if i.note %}<div class="meta"><em>{{ i.note }}</em></div>{% endif %}</td>
+      <td class="n">{{ '%g'|format(i.qty_needed|float) }} {{ i.unit }}{% if i.unit_cost %}<div class="meta">R$ {{ ('%.2f'|format(i.unit_cost|float))|replace('.', ',') }}</div>{% endif %}</td>
+      <td class="n">
+        <form class="rec-form" method="post" action="/shopping-list/{{ i.id }}/receber">
+          <input class="in-s" name="qty" value="{{ '%g'|format(i.qty_needed|float) }}" inputmode="decimal" title="Quantidade que chegou">
+          <input class="in-s" name="unit_cost" value="{{ ('%.2f'|format(i.unit_cost|float))|replace('.', ',') if i.unit_cost else '' }}" placeholder="R$" inputmode="decimal" title="Custo unitário">
+          <button class="mini" style="background:#16a34a;color:#fff;border-color:#16a34a;" type="submit">✅ Chegou</button>
+        </form>
+        <form method="post" action="/shopping-list/{{ i.id }}/voltar" style="display:inline;" onsubmit="return confirm('Cancelar este pedido? Volta para «a pedir».')">
+          <button class="mini" type="submit" title="Pedido cancelado">↩</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if itens|length > 1 %}
+  <form method="post" action="/shopping-list/receber-todos" style="margin-top:10px;text-align:right;"
+        onsubmit="return confirm('Chegou tudo deste pedido? Entra no estoque com as quantidades e custos do pedido.')">
+    {% for i in itens %}<input type="hidden" name="item_id" value="{{ i.id }}">{% endfor %}
+    <button class="btn green" type="submit">✅ Chegou tudo ({{ itens|length }})</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<div class="card"><div class="empty">Nenhum pedido a caminho.</div></div>
+{% endfor %}
+<p class="subtitle">«Chegou» lança a entrada no estoque com o custo (e atualiza o custo do produto). Se chegou menos, o resto continua no pedido.</p>
+
+{% else %}
+<div class="card">
+{% if recebidos %}
+<table>
+  <tr><th>Produto</th><th style="text-align:right">Qtd</th><th style="text-align:right">Custo un.</th><th class="hide-m">Fornecedor</th><th style="text-align:right">Pedido → chegou</th></tr>
+  {% for i in recebidos %}
+  <tr><td class="pname">{{ i.product_name }}</td>
+    <td class="n">{{ '%g'|format((i.qty_recebida or i.qty_needed)|float) }} {{ i.unit }}</td>
+    <td class="n">{{ ('R$ %.2f'|format(i.unit_cost|float))|replace('.', ',') if i.unit_cost else '—' }}</td>
+    <td class="hide-m">{{ i.fornecedor or '' }}</td>
+    <td class="n">{{ i.pedido_em.strftime('%d/%m') if i.pedido_em else '' }} → {{ i.recebido_em.strftime('%d/%m') if i.recebido_em else '' }}
+      {% if i.pedido_em and i.recebido_em %}<div class="meta">{{ (i.recebido_em.date() - i.pedido_em).days }} dias</div>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<div class="empty">Nada recebido nos últimos 30 dias.</div>{% endif %}
+</div>
+{% endif %}
+<div class="toast" id="toast"></div>
+
 <script>
-function sendWhatsApp() {
-  const rows = document.querySelectorAll('#\\31 , .item-row');
-  // collect pending items from DOM
-  const lines = [];
-  document.querySelectorAll('.item-row').forEach(row => {
-    // skip bought rows (opacity .55)
-    if (row.style.opacity === '0.55') return;
-    const name = row.querySelector('.item-name')?.textContent?.trim();
-    const qtyInput = row.querySelector('.inline-qty');
-    const noteInput = row.querySelector('.inline-note');
-    if (!name) return;
-    const qty = qtyInput ? qtyInput.value.trim() : '';
-    const note = noteInput ? noteInput.value.trim() : '';
-    const unit = row.querySelector('.item-meta .item-stock')
-                    ? (row.querySelector('.item-meta').textContent.match(/\d[\d.,]* (\w+)/)?.[1] || '') : '';
-    lines.push(`• ${name}${qty ? ' — ' + qty : ''}${note ? ' (' + note + ')' : ''}`);
+function prev(d){ const t=new Date(); t.setDate(t.getDate()+d); document.getElementById('previsao').value=t.toISOString().slice(0,10); }
+async function tirar(id){
+  if(!confirm('Tirar da lista?')) return;
+  const r = await fetch('/shopping-list/'+id+'/delete',{method:'POST',headers:{'x-fetch':'1'}});
+  if(r.ok){ document.getElementById('row-'+id).remove(); }
+}
+function enviarWA(){
+  const marcados = [...document.querySelectorAll('.chk-item:checked')];
+  const linhas = (marcados.length ? marcados : [...document.querySelectorAll('.chk-item')]).map(c => {
+    const tr = c.closest('tr'); const nome = tr.querySelector('.pname').textContent.trim();
+    const q = tr.querySelector('input[name^="qty_"]').value.trim(); const u = tr.querySelector('.n .meta')?.textContent.trim() || '';
+    return `• ${nome} — ${q} ${u}`;
   });
-
-  if (!lines.length) { alert('Nenhum item pendente na lista.'); return; }
-
-  const today = new Date().toLocaleDateString('pt-BR');
-  const msg = `🛒 *Lista de compras MTF* (${today})\n\n` + lines.join('\n');
-  const phone = '5521997982467'; // celular da Ksenia
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+  if(!linhas.length){ alert('Lista vazia'); return; }
+  const msg = `🛒 *Pedido MTF Refrigeração* (${new Date().toLocaleDateString('pt-BR')})\n\n` + linhas.join('\n');
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
 </script>
 {% endblock %}
-
-{% block scripts %}{{ super() }}{% endblock %}

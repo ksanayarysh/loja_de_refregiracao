@@ -48,7 +48,9 @@ Gás por kg conta as botijas fechadas. Venda de um dia só não entra. Sazonalid
     <td class="n">{{ '%g'|format(i.v30) }} / {{ '%g'|format(i.v90) }} {{ i.tendencia }}</td>
     <td class="n">{% if i.dias is not none %}{{ i.dias }} d{% else %}—{% endif %}</td>
     <td class="buy">{{ i.comprar_txt }}</td>
-    <td><form class="inl" method="post" action="/reports/reposicao/ignorar/{{ i.id }}" onsubmit="return confirm('Não repor este produto? (some desta lista)')">
+    <td><form class="inl" method="post" action="/shopping-list/add"><input type="hidden" name="product_id" value="{{ i.lista_id }}">
+      <input type="hidden" name="qty_needed" value="{{ i.comprar_qtd }}"><button class="mini" type="submit" title="Pôr na lista de compras">🛒</button></form>
+      <form class="inl" method="post" action="/reports/reposicao/ignorar/{{ i.id }}" onsubmit="return confirm('Não repor este produto? (some desta lista)')">
       <button class="mini" type="submit" title="Sob encomenda / não estocar">não repor</button></form></td>
   </tr>
   {% endfor %}
