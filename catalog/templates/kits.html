@@ -21,26 +21,28 @@
     .ks-nav a{font-size:.85rem;font-weight:700;text-decoration:none;color:var(--accent);background:var(--accent-l);border:1.5px solid var(--accent-b);border-radius:999px;padding:6px 12px;}
     .ks-grupo{margin:26px 0 10px;font-size:1.1rem;font-weight:800;scroll-margin-top:80px;}
     .ks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px;}
-    .ks-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;}
+    .ks-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;}
     .ks-card:hover{border-color:var(--accent);}
-    .ks-save{position:absolute;top:-10px;right:14px;background:var(--accent);color:#fff;font-size:.74rem;font-weight:800;padding:4px 10px;border-radius:999px;}
-    .ks-banner{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;}
-    .ks-name{font-weight:800;font-size:1.02rem;line-height:1.3;color:inherit;text-decoration:none;padding-right:60px;}
-    .ks-thumbs{display:flex;gap:6px;flex-wrap:wrap;}
-    .ks-thumbs img,.ks-thumbs .ph{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
-    .ks-list{list-style:none;margin:0;padding:0;font-size:.84rem;display:flex;flex-direction:column;gap:3px;}
-    .ks-list li{display:grid;grid-template-columns:48px 1fr;gap:8px;}
-    .ks-list .q{text-align:right;font-family:'DM Mono',monospace;font-weight:700;white-space:nowrap;}
-    .ks-gift{display:inline-block;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:4px;}
-    .ks-price-row{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}
-    .ks-old{font-size:.8rem;color:var(--muted);text-decoration:line-through;}
-    .ks-price{font-family:'DM Mono',monospace;font-weight:700;font-size:1.45rem;color:var(--accent);}
+    .ks-banner{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;}
+    .ks-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1;}
+    .ks-name{font-weight:800;font-size:.98rem;line-height:1.3;color:inherit;text-decoration:none;}
+    .ks-cont{font-size:.8rem;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
     .ks-car{font-size:.74rem;color:var(--muted);}
-    .ks-btns{display:flex;gap:8px;}
+    .ks-btns{display:flex;gap:8px;margin-top:auto;}
     .ks-btns a,.ks-btns button{flex:1;text-align:center;padding:11px 8px;border-radius:10px;font-weight:700;font-size:.88rem;font-family:inherit;cursor:pointer;text-decoration:none;}
     .ks-ver{background:var(--surface);color:var(--text);border:1.5px solid var(--text);}
     .ks-add{background:var(--accent);color:#fff;border:none;}
-    .ks-monte{display:flex;flex-direction:column;justify-content:center;gap:8px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);border:none;}
+    .kg-art{display:flex;flex-direction:column;gap:8px;aspect-ratio:3/2;padding:18px 20px;color:#fff;text-decoration:none;position:relative;
+      background:radial-gradient(circle at 88% 12%,#2f8cff 0,transparent 42%),linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);}
+    .kg-tag{align-self:flex-start;background:#ffd400;color:#0a2a6b;font-weight:900;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 10px;}
+    .kg-t{font-size:1.3rem;font-weight:900;line-height:1.12;text-shadow:0 2px 0 rgba(0,0,0,.25);}
+    .kg-s{font-size:.86rem;line-height:1.3;opacity:.92;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+    .kg-thumbs{display:flex;gap:8px;margin-top:auto;}
+    .kg-thumbs img,.kg-thumbs .kt-ph{width:48px;height:48px;border-radius:10px;background:#fff;object-fit:contain;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;}
+    .kg-price{position:absolute;right:16px;bottom:14px;background:#ffd400;color:#0a2a6b;border-radius:14px;padding:6px 12px;text-align:right;box-shadow:0 3px 10px rgba(0,0,0,.25);}
+    .kg-price small{display:block;font-size:.7rem;font-weight:700;text-decoration:line-through;opacity:.75;}
+    .kg-price b{font-family:'DM Mono',monospace;font-size:1.25rem;font-weight:800;}
+    .ks-monte{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:22px;min-height:220px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);border:none;}
     .ks-monte b{color:#ffd400;}
     .ks-ok{display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16a34a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.2);}
     .ks-ok a{color:#fff;text-decoration:underline;margin-left:8px;}
@@ -65,28 +67,27 @@
   <div class="ks-grid">
     {% for k in g %}
     {% set url = '/kit/' ~ k.id ~ '/' ~ k.slug %}
+    {% set partes = k.name.split(' — ') %}
     <div class="ks-card">
-      {% if k.save >= 1 %}<div class="ks-save">Economize R$ {{ "%.2f"|format(k.save)|replace('.', ',') }}</div>{% endif %}
-      {% if k.banner %}<a href="{{ url }}"><img class="ks-banner" src="{{ k.banner | imgurl(700) }}" alt="{{ k.name }}" loading="lazy"></a>{% endif %}
-      <a class="ks-name" href="{{ url }}">{{ k.name }}</a>
-      {% if not k.banner %}
-      <a class="ks-thumbs" href="{{ url }}" style="text-decoration:none;">
-        {% for i in k['items'][:6] %}{% if i.image %}<img src="{{ i.image | imgurl(92) }}" alt="{{ i.name }}" title="{{ i.name }}" loading="lazy">{% else %}<span class="ph">📦</span>{% endif %}{% endfor %}
+      {% if k.banner %}
+      <a href="{{ url }}"><img class="ks-banner" src="{{ k.banner | imgurl(700) }}" alt="{{ k.name }} — R$ {{ "%.2f"|format(k.total)|replace('.', ',') }}" loading="lazy"></a>
+      {% else %}
+      <a class="kg-art" href="{{ url }}" title="{{ k.name }}">
+        <span class="kg-tag">{% if k.save >= 1 %}Economize R$ {{ "%.2f"|format(k.save)|replace('.', ',') }}{% else %}Kit pronto{% endif %}</span>
+        <div class="kg-t">{{ partes[0] }}</div>
+        <div class="kg-s">{{ partes[1:]|join(' — ') if partes|length > 1 else k['items']|map(attribute='name')|join(' + ') }}</div>
+        <div class="kg-thumbs">{% for i in k['items'][:3] %}{% if i.image %}<img src="{{ i.image | imgurl(120) }}" alt="{{ i.name }}" loading="lazy">{% else %}<span class="kt-ph">📦</span>{% endif %}{% endfor %}</div>
+        <div class="kg-price">{% if k.save >= 0.01 %}<small>R$ {{ "%.2f"|format(k.full_total)|replace('.', ',') }}</small>{% endif %}<b>R$ {{ "%.2f"|format(k.total)|replace('.', ',') }}</b></div>
       </a>
       {% endif %}
-      <ul class="ks-list">
-        {% for i in k['items'] %}<li><span class="q">{{ '%g'|format(i.qty) }} {{ i.unit }}</span><span>{{ i.name }}{% if i.is_gift %}<span class="ks-gift">🎁 Brinde</span>{% endif %}</span></li>{% endfor %}
-      </ul>
-      <div class="ks-price-row">
-        <div>
-          {% if k.save >= 0.01 %}<div class="ks-old">Separado: R$ {{ "%.2f"|format(k.full_total)|replace('.', ',') }}</div>{% endif %}
-          <div class="ks-price">R$ {{ "%.2f"|format(k.total)|replace('.', ',') }}</div>
-        </div>
+      <div class="ks-body">
+        <a class="ks-name" href="{{ url }}">{{ k.name }}</a>
+        <div class="ks-cont">{% for i in k['items'] %}{{ '%g'|format(i.qty) }} {{ i.unit }} {{ i.name }}{% if i.is_gift %} (🎁 brinde){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</div>
         {% if k.car_only %}<div class="ks-car">🚗 Entrega de carro</div>{% endif %}
-      </div>
-      <div class="ks-btns">
-        <a class="ks-ver" href="{{ url }}">Ver o kit</a>
-        <button type="button" class="ks-add" onclick="ksAdd({{ k.id }}, this)">🛒 Adicionar</button>
+        <div class="ks-btns">
+          <a class="ks-ver" href="{{ url }}">Ver o kit</a>
+          <button type="button" class="ks-add" onclick="ksAdd({{ k.id }}, this)">🛒 Adicionar</button>
+        </div>
       </div>
     </div>
     {% endfor %}

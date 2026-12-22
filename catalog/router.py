@@ -1729,8 +1729,19 @@ async def categories_page(request: Request):
         for c in categories_raw
     ]
 
+    # cartão "Kits com desconto" (página /kits) no topo da lista de categorias
+    try:
+        from kits_public import load_site_kits
+        site_kits = await load_site_kits()
+    except Exception:
+        site_kits = []
+    kit_img = next((k["banner"] for k in site_kits if k.get("banner")), None) or \
+        next((i["image"] for k in site_kits for i in k["items"] if i.get("image")), None)
+
     return templates.TemplateResponse("categories.html", {
         "request":       request,
+        "n_kits":        len(site_kits),
+        "kit_img":       kit_img,
         "categories":    categories,
         "ga_id":         GA_ID,
         "site_url":      SITE_URL,

@@ -402,6 +402,23 @@
   .kit-monte .km-btn{display:block;text-align:center;background:var(--accent);color:#fff;border-radius:12px;padding:13px;font-weight:800;}
   .kit-monte:hover .km-btn{filter:brightness(1.08);}
   .kit-card.kit-banner img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;}
+  /* kit sem banner: arte gerada no mesmo formato 3:2 dos banners (cartões ficam da mesma altura) */
+  .kit-card.kit-gen{padding:0;overflow:hidden;gap:0;}
+  .kit-gen .kg-art{display:flex;flex-direction:column;gap:8px;aspect-ratio:3/2;padding:18px 20px;color:#fff;text-decoration:none;position:relative;
+    background:radial-gradient(circle at 88% 12%,#2f8cff 0,transparent 42%),linear-gradient(135deg,#0a2a6b 0%,#0b4fb3 55%,#0a2a6b 100%);}
+  .kg-tag{align-self:flex-start;background:#ffd400;color:#0a2a6b;font-weight:900;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 10px;}
+  .kg-t{font-size:clamp(1.15rem,2.2vw,1.45rem);font-weight:900;line-height:1.12;text-shadow:0 2px 0 rgba(0,0,0,.25);}
+  .kg-s{font-size:.86rem;line-height:1.3;opacity:.92;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .kg-thumbs{display:flex;gap:8px;margin-top:auto;}
+  .kg-thumbs img,.kg-thumbs .kt-ph{width:48px;height:48px;border-radius:10px;background:#fff;object-fit:contain;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;color:#0a2a6b;}
+  .kg-price{position:absolute;right:16px;bottom:14px;background:#ffd400;color:#0a2a6b;border-radius:14px;padding:6px 12px;text-align:right;box-shadow:0 3px 10px rgba(0,0,0,.25);}
+  .kg-price small{display:block;font-size:.7rem;font-weight:700;text-decoration:line-through;opacity:.75;}
+  .kg-price b{font-family:'DM Mono',monospace;font-size:1.35rem;font-weight:800;}
+  .kit-gen .kit-btns{padding:12px;}
+  .kits-all{display:flex;justify-content:center;margin-top:18px;}
+  .kits-all a{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:12px;border:1.5px solid var(--accent);color:var(--accent);font-weight:800;text-decoration:none;background:var(--surface);}
+  .kits-all a:hover{background:var(--accent-l);}
+  @media(max-width:600px){.kg-thumbs img,.kg-thumbs .kt-ph{width:46px;height:46px;}.kg-price b{font-size:1.15rem;}}
   .kit-card.kit-banner .kit-btns{padding:12px;}
   .kit-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;position:relative;transition:border-color .15s,box-shadow .15s;}
   .kit-card:hover{border-color:var(--accent);box-shadow:0 6px 20px rgba(14,124,153,.12);}
@@ -437,6 +454,7 @@
 <div class="section-wrap" id="kits-wrap" style="display:none;">
   <div class="section-title">🧰 Kits com desconto <a href="/kits" style="float:right;font-size:.8rem;font-weight:700;color:var(--accent);text-decoration:none;text-transform:none;letter-spacing:0;">Ver todos os kits →</a></div>
   <div class="kits-grid" id="kits-grid"></div>
+  <div class="kits-all"><a href="/kits" id="kits-all-btn">🧰 Ver todos os kits →</a></div>
 </div>
 
 <!-- PROMO BANNER (destaque) desligado na home: as promoções aparecem nos cartões abaixo -->
@@ -820,12 +838,11 @@ function kitMonteClick(origem) {
 fetch('/api/kits-site').then(r => r.json()).then(kits => {
   SITE_KITS = kits || [];
   if (!SITE_KITS.length) return;
-  // na home só os 3 primeiros (ordem da admin); todos ficam em /kits
-  document.getElementById('kits-grid').innerHTML = SITE_KITS.slice(0, 3).map(k => {
-    const thumbs = k.items.slice(0, 6).map(i => i.image
-      ? `<img loading="lazy" src="${imgProxy(i.image, 92)}" alt="${kitEsc(i.name)}" title="${kitEsc(i.name)}">`
-      : `<div class="kt-ph" title="${kitEsc(i.name)}">📦</div>`).join('');
-    const list = k.items.map(i => `<li><span class="q">${kitQty(i.qty)} ${kitEsc(i.unit)}</span><span>${kitEsc(i.name)}${i.is_gift ? '<span class="kit-gift">🎁 Brinde</span>' : ''}</span></li>`).join('');
+  // na home só 3 (os com banner primeiro); todos ficam em /kits
+  const btnTodos = document.getElementById('kits-all-btn');
+  if (btnTodos) btnTodos.textContent = `🧰 Ver todos os ${SITE_KITS.length} kits →`;
+  const homeKits = SITE_KITS.slice().sort((a, b) => (b.banner ? 1 : 0) - (a.banner ? 1 : 0)).slice(0, 3);
+  document.getElementById('kits-grid').innerHTML = homeKits.map(k => {
     if (k.banner) {   // arte pronta: só a imagem + botões
       return `<div class="kit-card kit-banner">
         <a href="/kit/${k.id}/${k.slug || ''}" title="${kitEsc(k.name)}"><img loading="lazy" src="${imgProxy(k.banner, 900)}" alt="${kitEsc(k.name)} — ${kitBRL(k.total)}"></a>
@@ -835,20 +852,18 @@ fetch('/api/kits-site').then(r => r.json()).then(kits => {
         </div>
       </div>`;
     }
-    return `<div class="kit-card">
-      ${k.save >= 1 ? `<div class="kit-save">Economize ${kitBRL(k.save)}</div>` : ''}
-      <a class="kit-name" href="/kit/${k.id}/${k.slug || ''}" style="color:inherit;text-decoration:none;">${kitEsc(k.name)}</a>
-      ${k.description ? `<div class="kit-desc">${kitEsc(k.description)}</div>` : ''}
-      <a class="kit-thumbs" href="/kit/${k.id}/${k.slug || ''}" style="text-decoration:none;">${thumbs}</a>
-      <ul class="kit-list">${list}</ul>
-      <a class="kit-more" href="/kit/${k.id}/${k.slug || ''}">Ver detalhes do kit →</a>
-      <div class="kit-price-row">
-        <div>
-          ${k.save >= 0.01 ? `<div class="kit-old">Separado: ${kitBRL(k.full_total)}</div>` : ''}
-          <div class="kit-price">${kitBRL(k.total)}</div>
-        </div>
-        ${k.car_only ? '<div class="kit-car">🚗 Entrega de carro</div>' : ''}
-      </div>
+    const partes = String(k.name).split(/\s+[—–-]\s+/);
+    const art = k.items.slice(0, 3).map(i => i.image
+      ? `<img loading="lazy" src="${imgProxy(i.image, 120)}" alt="${kitEsc(i.name)}">`
+      : `<div class="kt-ph">📦</div>`).join('');
+    return `<div class="kit-card kit-gen">
+      <a class="kg-art" href="/kit/${k.id}/${k.slug || ''}" title="${kitEsc(k.name)}">
+        <span class="kg-tag">${k.save >= 1 ? 'Economize ' + kitBRL(k.save) : 'Kit pronto'}</span>
+        <div class="kg-t">${kitEsc(partes[0])}</div>
+        <div class="kg-s">${kitEsc(partes.slice(1).join(' — ') || k.items.map(i => i.name).join(' + '))}</div>
+        <div class="kg-thumbs">${art}</div>
+        <div class="kg-price">${k.save >= 0.01 ? `<small>${kitBRL(k.full_total)}</small>` : ''}<b>${kitBRL(k.total)}</b></div>
+      </a>
       <div class="kit-btns">
         <button class="kit-add" onclick="kitToCartSite(${k.id})">🛒 Adicionar</button>
         <button class="kit-buy" onclick="kitToCartSite(${k.id}, true)">Comprar agora</button>

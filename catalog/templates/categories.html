@@ -112,6 +112,19 @@
   <p class="page-sub">{{ categories|length }} categorias disponíveis · peças para refrigeração no RJ</p>
 
   <div class="categories-grid">
+    {% if n_kits %}
+    <a class="cat-card" href="/kits">
+      <div class="cat-img-wrap">
+        {% if kit_img %}<img class="cat-img" src="{{ kit_img | imgurl(320) }}" alt="Kits com desconto" loading="lazy">
+        {% else %}<div class="cat-img-ph">🧰</div>{% endif %}
+      </div>
+      <div class="cat-body">
+        <div class="cat-name">🧰 Kits com desconto</div>
+        <div class="cat-count">{{ n_kits }} kit{% if n_kits != 1 %}s{% endif %}</div>
+        <div class="cat-arrow">Ver todos →</div>
+      </div>
+    </a>
+    {% endif %}
     {% for cat in categories %}
     <a class="cat-card" href="/category/{{ cat.slug }}">
       <div class="cat-img-wrap">
