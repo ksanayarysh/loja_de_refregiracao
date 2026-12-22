@@ -97,6 +97,8 @@
     <div class="quick"><button type="button" onclick="prev(0)">hoje</button><button type="button" onclick="prev(1)">+1</button><button type="button" onclick="prev(3)">+3</button><button type="button" onclick="prev(7)">+7</button><button type="button" onclick="prev(15)">+15</button></div>
     <button type="submit" class="btn red" onclick="if(!document.querySelector('.chk-item:checked')){alert('Marque os itens que você pediu');return false;}">🚚 Marcar como pedido</button>
     <button type="button" class="btn wa" onclick="enviarWA()">📲 WhatsApp</button>
+    <button type="submit" class="btn light" style="color:#dc2626;border-color:#fca5a5;" formaction="/shopping-list/remover"
+            onclick="const n=document.querySelectorAll('.chk-item:checked').length; if(!n){alert('Marque os itens para tirar');return false;} return confirm('Tirar '+n+' item(s) da lista?');">🗑 Tirar marcados</button>
   </div>
 </form>
 {% else %}<div class="empty">Nada a pedir. Use o 🛒 no estoque ou na reposição para adicionar.</div>{% endif %}

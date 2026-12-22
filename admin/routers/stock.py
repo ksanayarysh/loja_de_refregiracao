@@ -610,6 +610,17 @@ async def _receber(conn, item_id: int, qty=None, cost=None) -> str:
     return f"{it['name']}: +{q} no estoque"
 
 
+@router.post("/shopping-list/remover")
+async def shopping_list_remover(request: Request, _=Depends(basic_auth)):
+    """Tira da lista «a pedir» todos os itens marcados."""
+    form = await request.form()
+    ids = [int(x) for x in form.getlist("item_id") if str(x).isdigit()]
+    if ids:
+        async with engine.begin() as conn:
+            await conn.execute(text("DELETE FROM shopping_list WHERE status='pedir' AND id = ANY(:ids)"), {"ids": ids})
+    return RedirectResponse(f"/shopping-list?msg={len(ids)} item(s) tirado(s) da lista", status_code=303)
+
+
 @router.post("/shopping-list/{item_id}/receber")
 async def shopping_list_receber(item_id: int, qty: str = Form(""), unit_cost: str = Form(""), _=Depends(basic_auth)):
     async with engine.begin() as conn:
