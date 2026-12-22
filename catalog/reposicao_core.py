@@ -178,3 +178,33 @@ def texto_telegram_encalhados(enc: dict, link: str) -> str:
     return (f"\n\n🧊 <b>Parados há {enc['dias']}+ dias</b> — {brl(enc['total'])} em estoque parado\n{linhas}"
             + (f"\n  + {len(enc['placas'])} placas paradas (manter, divulgar modelos)" if enc["placas"] else "")
             + f"\nLista completa: {link}")
+
+
+async def texto_telegram_compras(conn, link: str) -> str:
+    """Lista de compras da admin: o que está «a pedir» e os pedidos atrasados / que chegam hoje ou amanhã."""
+    try:
+        pedir = (await conn.execute(text("""
+            SELECT p.name, sl.qty_needed, COALESCE(p.unit, 'un') AS unit
+              FROM shopping_list sl JOIN products p ON p.id = sl.product_id
+             WHERE sl.status = 'pedir' ORDER BY sl.created_at"""))).mappings().all()
+        pedidos = (await conn.execute(text("""
+            SELECT COALESCE(sl.fornecedor, 'sem fornecedor') AS f, sl.previsao, COUNT(*) AS n
+              FROM shopping_list sl
+             WHERE sl.status = 'pedido' AND sl.previsao IS NOT NULL AND sl.previsao <= CURRENT_DATE + 1
+             GROUP BY 1, 2 ORDER BY 2"""))).mappings().all()
+    except Exception:
+        return ""  # tabela ainda sem as colunas novas (abre a página Compras na admin uma vez)
+    if not pedir and not pedidos:
+        return ""
+    partes = []
+    if pedir:
+        linhas = "\n".join(f"  • {r['name'][:55]} — {_fmt_q(float(r['qty_needed']), r['unit'])} {r['unit']}" for r in pedir[:15])
+        mais = f"\n  + {len(pedir) - 15} itens" if len(pedir) > 15 else ""
+        partes.append(f"📝 <b>A pedir ({len(pedir)})</b>\n{linhas}{mais}")
+    if pedidos:
+        hoje = date.today()
+        def quando(d):
+            dias = (d - hoje).days
+            return f"⚠️ atrasado {-dias} dia{'s' if dias < -1 else ''}" if dias < 0 else ("chega hoje" if dias == 0 else "chega amanhã")
+        partes.append("🚚 <b>Pedidos</b>\n" + "\n".join(f"  • {r['f']}: {r['n']} item(s) — {quando(r['previsao'])}" for r in pedidos))
+    return "\n\n🛒 <b>Compras</b>\n" + "\n\n".join(partes) + f"\nLista: {link}"

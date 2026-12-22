@@ -231,12 +231,22 @@ async def _send_tg(message: str):
     """Отправляет уведомление в Telegram."""
     if not TG_BOT_TOKEN or not TG_CHAT_ID:
         return
+    # o Telegram recusa mensagem com mais de 4096 caracteres: divide nas quebras de linha
+    partes, atual = [], ""
+    for linha in message.split("\n"):
+        if len(atual) + len(linha) + 1 > 3900 and atual:
+            partes.append(atual)
+            atual = ""
+        atual = (atual + "\n" + linha) if atual else linha
+    if atual:
+        partes.append(atual)
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            await client.post(
-                f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage",
-                json={"chat_id": TG_CHAT_ID, "text": message, "parse_mode": "HTML"}
-            )
+            for parte in partes:
+                await client.post(
+                    f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage",
+                    json={"chat_id": TG_CHAT_ID, "text": parte[:4096], "parse_mode": "HTML"}
+                )
     except Exception:
         pass
 
@@ -662,6 +672,8 @@ async def _send_daily_digest():
                 link_rep = f"{ADMIN_URL.rstrip('/')}/reports/reposicao"
                 async with engine.begin() as conn:
                     funil += texto_telegram_reposicao(await calcular_reposicao(conn), link_rep)
+                    from reposicao_core import texto_telegram_compras
+                    funil += await texto_telegram_compras(conn, f"{ADMIN_URL.rstrip('/')}/shopping-list")
                     if datetime.now(BRT).day == 1:
                         funil += texto_telegram_encalhados(await calcular_encalhados(conn), link_rep + "#parados")
                     if datetime.now(BRT).weekday() == 0:   # segunda: resumo da semana (indicadores_core.py)
