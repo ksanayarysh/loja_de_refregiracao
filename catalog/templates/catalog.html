@@ -869,20 +869,7 @@ fetch('/api/kits-site').then(r => r.json()).then(kits => {
         <button class="kit-buy" onclick="kitToCartSite(${k.id}, true)">Comprar agora</button>
       </div>
     </div>`;
-  }).join('') + `<a class="kit-card kit-monte" href="/calculadora-instalacao" onclick="kitMonteClick('home')">
-      <div class="km-art">
-        <span class="km-tag" id="km-tag">Kit sob medida</span>
-        <div class="km-t">Quer montar o seu kit <b>com desconto?</b></div>
-        <div class="km-s">Escolha a distância e as medidas do seu ar-condicionado — o desconto de kit entra na hora.</div>
-        <div class="km-ic">🧮</div>
-      </div>
-      <div class="kit-btns"><span class="km-btn">Montar meu kit →</span></div>
-    </a>`;
-  fetch('/api/kit-config', {cache: 'no-store'}).then(r => r.json()).then(c => {
-    const d = Number(c && c.discount_percent) || 0;
-    const t = document.getElementById('km-tag');
-    if (t && d > 0) t.textContent = d.toString().replace('.', ',') + '% de desconto';
-  }).catch(() => {});
+  }).join('');
   document.getElementById('kits-wrap').style.display = '';
 }).catch(() => {});
 
