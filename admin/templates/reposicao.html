@@ -1,0 +1,97 @@
+{% extends '_base_admin.html' %}
+{% block title %}Reposição e parados — M.T.F{% endblock %}
+{% block extra_styles %}
+    h1{font-size:1.4rem;color:#111;margin-bottom:4px;}
+    .subtitle{color:#666;font-size:.9rem;margin-bottom:16px;line-height:1.45;}
+    .card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:18px;overflow-x:auto;}
+    .card h2{font-size:1rem;font-weight:900;color:#111;margin:0 0 4px;}
+    .card .hint{font-size:.8rem;color:#888;margin:0 0 12px;}
+    table{width:100%;border-collapse:collapse;}
+    th{text-align:left;font-size:.72rem;font-weight:800;color:#888;text-transform:uppercase;padding:6px 8px;border-bottom:2px solid #f3f4f6;white-space:nowrap;}
+    td{padding:8px;border-bottom:1px solid #f3f4f6;font-size:.88rem;vertical-align:middle;}
+    td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .buy{font-weight:800;color:#b91c1c;white-space:nowrap;}
+    .prod-link{color:#111;font-weight:700;text-decoration:none;}
+    .mini{display:inline-block;padding:3px 8px;border-radius:6px;border:1px solid #ccc;background:#fff;color:#111;font-size:.75rem;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;}
+    .mini:hover{background:bisque;}
+    .mini.red{border-color:#fecaca;color:#b91c1c;}
+    form.inl{display:inline;margin:0;}
+    .ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-weight:700;}
+    .cfg{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px;}
+    .cfg label{font-size:.78rem;color:#555;font-weight:700;display:flex;flex-direction:column;gap:4px;}
+    .cfg input{width:90px;padding:6px 8px;border:1px solid #ccc;border-radius:8px;}
+    .dica{font-size:.75rem;color:#9a3412;}
+    .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+    .tabs a{padding:6px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111;font-weight:700;font-size:.85rem;text-decoration:none;}
+{% endblock %}
+{% block content %}
+<h1>🛒 Reposição e parados</h1>
+<p class="subtitle">Pelo ritmo de venda (últimos 30 dias pesam mais que 90) e pelo prazo de entrega.
+Gás por kg conta as botijas fechadas. Venda de um dia só não entra. Sazonalidade: compare a seta ↑/↓ antes de comprar muito.</p>
+{% if ok %}<div class="ok">{{ ok }}</div>{% endif %}
+<form class="cfg" method="get">
+  <label>Prazo de entrega (dias)<input name="prazo" type="number" min="1" max="90" value="{{ rep.prazo }}"></label>
+  <label>Comprar para (dias)<input name="cobertura" type="number" min="7" max="120" value="{{ rep.cobertura }}"></label>
+  <button class="mini" type="submit">Recalcular</button>
+</form>
+<div class="tabs"><a href="#zerados">❌ Acabou ({{ rep.zerados|length }})</a><a href="#ja">🔴 Pedir já ({{ rep.pedir_ja|length }})</a>
+<a href="#semana">🟡 2 semanas ({{ rep.semana|length }})</a><a href="#parados">🧊 Parados ({{ enc['itens']|length + enc.placas|length }})</a></div>
+
+{% macro tabela(lista, vazio) %}
+{% if lista %}
+<table>
+  <tr><th>Produto</th><th class="n">Tem</th><th class="n">Vendeu 30d / 90d</th><th class="n">Dura</th><th>Comprar</th><th></th></tr>
+  {% for i in lista %}
+  <tr>
+    <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td>
+    <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td>
+    <td class="n">{{ '%g'|format(i.v30) }} / {{ '%g'|format(i.v90) }} {{ i.tendencia }}</td>
+    <td class="n">{% if i.dias is not none %}{{ i.dias }} d{% else %}—{% endif %}</td>
+    <td class="buy">{{ i.comprar_txt }}</td>
+    <td><form class="inl" method="post" action="/reports/reposicao/ignorar/{{ i.id }}" onsubmit="return confirm('Não repor este produto? (some desta lista)')">
+      <button class="mini" type="submit" title="Sob encomenda / não estocar">não repor</button></form></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="hint">{{ vazio }}</p>{% endif %}
+{% endmacro %}
+
+<div class="card" id="zerados"><h2>❌ Acabou e continua vendendo</h2><p class="hint">Estoque zerado, mas vendeu em 2+ dias nos últimos 90.</p>
+{{ tabela(rep.zerados, "Nada zerado com procura.") }}</div>
+<div class="card" id="ja"><h2>🔴 Pedir já</h2><p class="hint">Acaba antes do prazo de entrega ({{ rep.prazo }} dias) ou abaixo do estoque mínimo.</p>
+{{ tabela(rep.pedir_ja, "Nada urgente.") }}</div>
+<div class="card" id="semana"><h2>🟡 Pedir nas próximas 2 semanas</h2>
+{{ tabela(rep.semana, "Nada para as próximas semanas.") }}</div>
+
+<div class="card" id="parados"><h2>🧊 Parados há {{ enc.dias }}+ dias — {{ brl(enc.total) }} em estoque (pelo custo)</h2>
+<p class="hint">Com estoque e sem nenhuma venda há {{ enc.dias }} dias (produtos que entraram há menos tempo não aparecem). A promoção dura 30 dias e nunca fica abaixo do custo + 10%.</p>
+{% if enc['itens'] %}
+<table>
+  <tr><th>Produto</th><th class="n">Tem</th><th class="n">Parado (custo)</th><th class="n">Última venda</th><th>Sugestão</th><th></th></tr>
+  {% for i in enc['itens'] %}
+  <tr>
+    <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<div class="dica">{{ i.dicas|join(' · ') }}</div>{% endif %}</td>
+    <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td>
+    <td class="n">{{ brl(i.valor) }}</td>
+    <td class="n">{{ i.ultima.strftime('%d/%m/%y') if i.ultima else 'nunca' }}</td>
+    <td style="font-size:.82rem;">{{ i.acao }}</td>
+    <td>{% if i.pct %}<form class="inl" method="post" action="/reports/reposicao/promo/{{ i.id }}?pct={{ i.pct }}" onsubmit="return confirm('Aplicar promoção de {{ i.pct }}% por 30 dias?')">
+      <button class="mini red" type="submit">−{{ i.pct }}% 30 dias</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="hint">Nada parado.</p>{% endif %}
+{% if enc.placas %}
+<h2 style="margin-top:18px;">Placas paradas (manter: procura existe, são muitos modelos)</h2>
+<p class="hint">Divulgar os modelos compatíveis no site/Instagram em vez de baixar preço.</p>
+<table>{% for i in enc.placas %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<div class="dica">{{ i.dicas|join(' · ') }}</div>{% endif %}</td>
+<td class="n">{{ i.estoque_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor) }}</td></tr>{% endfor %}</table>
+{% endif %}
+</div>
+
+{% if ignorados %}
+<div class="card"><h2>Não repor ({{ ignorados|length }})</h2><p class="hint">Sob encomenda ou não estocar — não aparecem na reposição.</p>
+{% for pid, nome in ignorados %}<form class="inl" method="post" action="/reports/reposicao/ignorar/{{ pid }}?desfazer=1">
+<button class="mini" type="submit" title="Voltar para a reposição">↩ {{ nome }}</button></form> {% endfor %}</div>
+{% endif %}
+{% endblock %}

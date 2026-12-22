@@ -655,6 +655,17 @@ async def _send_daily_digest():
             except Exception:
                 _blog_log.exception("digest: funil falhou")
                 funil = ""
+            # o que pedir (todo dia) e o que está parado (dia 1 de cada mês) — reposicao_core.py
+            try:
+                from reposicao_core import (calcular_reposicao, calcular_encalhados,
+                                            texto_telegram_reposicao, texto_telegram_encalhados)
+                link_rep = f"{ADMIN_URL.rstrip('/')}/reports/reposicao"
+                async with engine.begin() as conn:
+                    funil += texto_telegram_reposicao(await calcular_reposicao(conn), link_rep)
+                    if datetime.now(BRT).day == 1:
+                        funil += texto_telegram_encalhados(await calcular_encalhados(conn), link_rep + "#parados")
+            except Exception:
+                _blog_log.exception("digest: reposição falhou")
             await _send_tg(
                 f"📊 <b>Resumo do dia — {today_str}</b>\n\n"
                 f"👀 Visitantes: <b>{v}</b> (entraram direto: {v_dir}, vieram de Google/Instagram/links: {v - v_dir})\n"
