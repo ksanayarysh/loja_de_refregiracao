@@ -527,7 +527,10 @@ async def shopping_list_page(request: Request, aba: str = "pedir", _=Depends(bas
              WHERE sl.status IN ('pedir', 'pedido') OR sl.recebido_em >= NOW() - INTERVAL '30 days'
              ORDER BY sl.created_at DESC
         """))).mappings().all()
-        all_products = (await conn.execute(text("SELECT id, name, unit FROM products WHERE active=TRUE ORDER BY name"))).mappings().all()
+        all_products = [dict(r) for r in (await conn.execute(text("""
+            SELECT p.id, p.name, p.unit, GREATEST(0, COALESCE(SUM(sm.qty), 0))::float AS estoque
+              FROM products p LEFT JOIN stock_movements sm ON sm.product_id = p.id
+             WHERE p.active = TRUE GROUP BY p.id ORDER BY p.name"""))).mappings().all()]
         fornecedores = [r[0] for r in (await conn.execute(text(
             "SELECT fornecedor FROM shopping_list WHERE fornecedor IS NOT NULL GROUP BY fornecedor ORDER BY MAX(pedido_em) DESC LIMIT 15"))).all()]
     pedir = [i for i in items if i["status"] == "pedir"]

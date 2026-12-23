@@ -17,6 +17,14 @@
     .add-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:bisque;padding:12px;border-radius:10px;}
     .add-form select,.add-form input{padding:8px 10px;border-radius:8px;border:1px solid #ccc;font-size:.88rem;font-family:inherit;background:#fff;height:38px;box-sizing:border-box;}
     .add-form label{font-size:.75rem;font-weight:800;color:#555;display:block;margin-bottom:3px;}
+    .ac-lista{display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.15);max-height:320px;overflow-y:auto;z-index:50;}
+    .ac-item{padding:9px 12px;cursor:pointer;border-bottom:1px solid #f3f4f6;display:flex;justify-content:space-between;gap:10px;font-size:.88rem;}
+    .ac-item:last-child{border-bottom:none;}
+    .ac-item:hover,.ac-item.on{background:bisque;}
+    .ac-item b{font-weight:800;color:#E2144A;}
+    .ac-est{white-space:nowrap;font-size:.76rem;color:#888;font-weight:700;}
+    .ac-est.zero{color:#dc2626;}
+    .ac-vazio{padding:10px 12px;color:#999;font-size:.85rem;}
     table{width:100%;border-collapse:collapse;}
     th{text-align:left;font-size:.7rem;font-weight:800;color:#888;text-transform:uppercase;padding:6px;border-bottom:2px solid #f3f4f6;white-space:nowrap;}
     td{padding:8px 6px;border-bottom:1px solid #f3f4f6;font-size:.88rem;vertical-align:middle;}
@@ -60,13 +68,13 @@
 <div class="card">
   <form method="post" action="/shopping-list/add" data-noajax="1">
     <div class="add-form">
-      <div style="flex:2;min-width:180px;"><label>Produto</label>
-        <select name="product_id" required style="width:100%;"><option value="">Selecionar produto…</option>
-          {% for p in all_products %}<option value="{{ p.id }}">{{ p.name }} ({{ p.unit }})</option>{% endfor %}
-        </select></div>
+      <div style="flex:2;min-width:220px;position:relative;"><label>Produto</label>
+        <input type="text" id="prod-busca" placeholder="🔍 Digite: atuador, capacitor 35, r410…" autocomplete="off" style="width:100%;">
+        <input type="hidden" name="product_id" id="prod-id" required>
+        <div id="prod-lista" class="ac-lista"></div></div>
       <div><label>Qtd</label><input type="text" name="qty_needed" value="1" style="width:80px;"></div>
       <div style="flex:1;min-width:120px;"><label>Obs.</label><input type="text" name="note" placeholder="Opcional…" style="width:100%;"></div>
-      <button type="submit" class="btn">+ Adicionar</button>
+      <button type="submit" class="btn" onclick="if(!document.getElementById('prod-id').value){alert('Escolha o produto na lista');document.getElementById('prod-busca').focus();return false;}">+ Adicionar</button>
     </div>
   </form>
 </div>
@@ -177,6 +185,53 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// busca de produto: digita parte do nome (sem acento, qualquer ordem das palavras) e escolhe na lista
+(function () {
+  const PRODS = {{ all_products | tojson }};
+  const inp = document.getElementById('prod-busca'), hid = document.getElementById('prod-id'), box = document.getElementById('prod-lista');
+  if (!inp) return;
+  const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  PRODS.forEach(p => p._n = nrm(p.name));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let atual = [], sel = -1;
+  function marca(nome, termos) {
+    let h = esc(nome);
+    termos.forEach(t => { if (t.length < 2) return;
+      const i = nrm(h).indexOf(t); if (i >= 0) h = h.slice(0, i) + '<b>' + h.slice(i, i + t.length) + '</b>' + h.slice(i + t.length); });
+    return h;
+  }
+  function render() {
+    const termos = nrm(inp.value).split(/\s+/).filter(Boolean);
+    hid.value = '';
+    if (!termos.length) { box.style.display = 'none'; return; }
+    atual = PRODS.filter(p => termos.every(t => p._n.includes(t)))
+      .sort((a, b) => (b._n.startsWith(termos[0]) - a._n.startsWith(termos[0])) || a.name.localeCompare(b.name)).slice(0, 40);
+    sel = atual.length ? 0 : -1;
+    box.innerHTML = atual.length ? atual.map((p, i) =>
+      `<div class="ac-item${i === sel ? ' on' : ''}" data-i="${i}"><span>${marca(p.name, termos)}</span>` +
+      `<span class="ac-est${p.estoque <= 0 ? ' zero' : ''}">${p.estoque <= 0 ? 'sem estoque' : 'tem ' + (+p.estoque.toFixed(3)).toString().replace('.', ',') + ' ' + esc(p.unit)}</span></div>`).join('')
+      : '<div class="ac-vazio">Nenhum produto com esse nome</div>';
+    box.style.display = 'block';
+  }
+  function escolhe(i) {
+    const p = atual[i]; if (!p) return;
+    inp.value = p.name; hid.value = p.id; box.style.display = 'none';
+    const q = inp.form.querySelector('[name=qty_needed]'); if (q) { q.focus(); q.select(); }
+  }
+  inp.addEventListener('input', render);
+  inp.addEventListener('focus', () => { if (inp.value && !hid.value) render(); });
+  inp.addEventListener('keydown', e => {
+    if (box.style.display !== 'block') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); sel = Math.max(0, Math.min(atual.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
+      box.querySelectorAll('.ac-item').forEach((el, i) => el.classList.toggle('on', i === sel));
+      const on = box.querySelector('.ac-item.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') { e.preventDefault(); escolhe(sel); }
+    else if (e.key === 'Escape') { box.style.display = 'none'; }
+  });
+  box.addEventListener('mousedown', e => { const it = e.target.closest('.ac-item'); if (it) { e.preventDefault(); escolhe(+it.dataset.i); } });
+  document.addEventListener('click', e => { if (!box.contains(e.target) && e.target !== inp) box.style.display = 'none'; });
+})();
 function prev(d){ const t=new Date(); t.setDate(t.getDate()+d); document.getElementById('previsao').value=t.toISOString().slice(0,10); }
 async function tirar(id){
   if(!confirm('Tirar da lista?')) return;
