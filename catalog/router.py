@@ -674,6 +674,8 @@ async def _send_daily_digest():
                     funil += texto_telegram_reposicao(await calcular_reposicao(conn), link_rep)
                     from reposicao_core import texto_telegram_compras
                     funil += await texto_telegram_compras(conn, f"{ADMIN_URL.rstrip('/')}/shopping-list")
+                    from indicadores_core import caixa, texto_telegram_caixa   # quanto separar de cada coisa hoje
+                    funil += texto_telegram_caixa(await caixa(conn), f"{ADMIN_URL.rstrip('/')}/reports/indicadores#caixa")
                     if datetime.now(BRT).day == 1:
                         funil += texto_telegram_encalhados(await calcular_encalhados(conn), link_rep + "#parados")
                     if datetime.now(BRT).weekday() == 0:   # segunda: resumo da semana (indicadores_core.py)

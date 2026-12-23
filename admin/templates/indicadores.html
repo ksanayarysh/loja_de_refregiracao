@@ -31,6 +31,42 @@
 O custo usa o preço de custo atual de cada produto; produto sem custo cadastrado conta como custo zero.</p>
 {% if ok %}<div class="ok">{{ ok }}</div>{% endif %}
 
+{% set h = cx.hoje %}{% set mm = cx.mes %}{% set inv = cx.inverno %}
+<div class="card" id="caixa">
+  <h2>💰 Caixa — como dividir o dinheiro</h2>
+  <p class="hint">Cascata (somando o mês: o que faltou num dia ruim o próximo dia bom cobre primeiro): 1) <b>Reposição</b> = custo do que vendeu (só para comprar mercadoria) → 2) <b>Loja</b> → 3) <b>Família</b> →
+  4) <b>Inverno</b> até a meta (jun–ago não separa; se faltar, tira da reserva) → 5) <b>Desenvolvimento</b> = o que sobrar.</p>
+  <div class="tiles" style="margin-bottom:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));">
+    <div class="tile"><div class="l">Hoje: ganho</div><div class="v">{{ brl(h.ganho) }}</div><div class="d mut">vendas {{ brl(h.receita) }} · custo {{ brl(h.custo) }}</div></div>
+    <div class="tile"><div class="l">🔄 Reposição</div><div class="v">{{ brl(h.reposicao) }}</div><div class="d mut">mês {{ brl(mm.reposicao) }}</div></div>
+    <div class="tile"><div class="l">🧾 Loja</div><div class="v">{{ brl(h.loja) }}</div><div class="d mut">mês {{ brl(mm.loja) }} de {{ brl(mm.precisa_loja) }}</div></div>
+    <div class="tile"><div class="l">🏡 Família</div><div class="v">{{ brl(h.familia) }}</div><div class="d {{ 'up' if mm.familia >= mm.precisa_familia - 1 else 'down' }}">mês {{ brl(mm.familia) }} de {{ brl(mm.precisa_familia) }}</div></div>
+    <div class="tile"><div class="l">❄️ Inverno</div><div class="v">{{ brl(h.inverno) if not cx.e_inverno else '—' }}</div><div class="d mut">{% if cx.e_inverno %}tirar hoje {{ brl(h.tirar_inverno) }}{% else %}separar no mês {{ brl(mm.inverno) }}{% endif %}</div></div>
+    <div class="tile"><div class="l">🚀 Desenvolvimento</div><div class="v">{{ brl(h.desenvolvimento) }}</div><div class="d mut">mês {{ brl(mm.desenvolvimento) }}</div></div>
+  </div>
+  {% set cor = {'verde': '#16a34a', 'amarelo': '#f59e0b', 'vermelho': '#dc2626'}[inv.zona] %}
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div><b>❄️ Reserva de inverno: {{ brl(inv.saldo) }}</b> de {{ brl(inv.meta) }} · guardado este mês {{ brl(inv.guardado_mes) }}
+      {% if not cx.e_inverno %}(o plano manda {{ brl(mm.inverno) }}){% endif %}</div>
+  </div>
+  <div style="height:10px;background:#f3f4f6;border-radius:6px;overflow:hidden;margin:8px 0 12px;"><div style="height:100%;width:{{ [ (inv.pct*100)|int, 100 ]|min }}%;background:{{ cor }};"></div></div>
+  <form class="desp" method="post" action="/reports/indicadores/inverno" style="margin-top:0;padding-top:0;border-top:none;">
+    <label>Valor<input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+    <label>Nota<input name="nota" placeholder="opcional" style="width:160px;"></label>
+    <button class="btn" type="submit" name="tipo" value="guardar" style="background:#16a34a;">❄️ Guardei na reserva</button>
+    <button class="btn" type="submit" name="tipo" value="tirar" style="background:#6b7280;" onclick="return confirm('Tirar este valor da reserva de inverno?')">Tirei da reserva</button>
+  </form>
+  {% if inv.movs %}<div class="meta" style="margin-top:8px;font-size:.78rem;color:#888;">
+    {% for mv in inv.movs %}{{ mv.dia.strftime('%d/%m') }}: {{ '+' if mv.valor > 0 else '−' }}{{ brl(mv.valor|abs) }}{% if mv.nota %} ({{ mv.nota }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+  <form class="desp" method="post" action="/reports/indicadores/caixa-config">
+    <label>🧾 Loja por dia<input name="loja_dia" inputmode="decimal" value="{{ ('%.2f'|format(cx.cfg.loja_dia))|replace('.', ',') }}"></label>
+    <label>🏡 Família por dia<input name="familia_dia" inputmode="decimal" value="{{ ('%.2f'|format(cx.cfg.familia_dia))|replace('.', ',') }}"></label>
+    <label>❄️ Inverno por dia<input name="inverno_dia" inputmode="decimal" value="{{ ('%.2f'|format(cx.cfg.inverno_dia))|replace('.', ',') }}"></label>
+    <label>❄️ Meta da reserva<input name="inverno_meta" inputmode="decimal" value="{{ ('%.2f'|format(cx.cfg.inverno_meta))|replace('.', ',') }}"></label>
+    <button class="btn" type="submit">Salvar valores</button>
+  </form>
+</div>
+
 {% set a = sems[-2] %}{% set b = sems[-3] %}
 {% macro delta(x, y, inverso=False) %}{% set t = seta(x or 0, y or 0) %}{% if t %}<span class="{{ ('down' if inverso else 'up') if '▲' in t else ('up' if inverso else 'down') }}">{{ t }}</span> <span class="mut">vs semana anterior</span>{% endif %}{% endmacro %}
 <p class="subtitle" style="margin-bottom:8px;"><b>Semana passada: {{ a.sem.strftime('%d/%m') }}–{{ a.fim.strftime('%d/%m') }}</b></p>

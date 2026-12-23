@@ -180,3 +180,108 @@ async def texto_telegram_semana(conn, link: str) -> str:
         linhas.append("  • Mais vendidos que zeraram: " + ", ".join(f"{f['name'][:28]} ({f['dias_zero']}d)" for f in falta[:5]))
     linhas.append(f"Indicadores: {link}")
     return "\n".join(linhas)
+
+
+# ── Caixa: como dividir o dinheiro do dia (cascata) ─────────────────────────────
+# 1 Reposição = custo do que foi vendido · 2 Loja (custos fixos/dia) · 3 Família (/dia)
+# 4 Inverno (/dia até a meta; jun–ago não separa) · 5 Desenvolvimento = o que sobrar
+CAIXA_PADRAO = {"loja_dia": 21.3, "familia_dia": 79, "inverno_dia": 60, "inverno_meta": 9000}
+MESES_INVERNO = (6, 7, 8)
+
+
+async def garantir_caixa(conn):
+    await conn.execute(text("""CREATE TABLE IF NOT EXISTS caixa_config (
+        id INT PRIMARY KEY DEFAULT 1, loja_dia NUMERIC(10,2), familia_dia NUMERIC(10,2),
+        inverno_dia NUMERIC(10,2), inverno_meta NUMERIC(12,2), atualizado TIMESTAMPTZ DEFAULT NOW())"""))
+    await conn.execute(text("""CREATE TABLE IF NOT EXISTS caixa_inverno (
+        id SERIAL PRIMARY KEY, dia DATE NOT NULL DEFAULT CURRENT_DATE, valor NUMERIC(12,2) NOT NULL,
+        nota TEXT, criado TIMESTAMPTZ DEFAULT NOW())"""))
+
+
+async def caixa_config(conn) -> dict:
+    await garantir_caixa(conn)
+    r = (await conn.execute(text("SELECT * FROM caixa_config WHERE id = 1"))).mappings().first()
+    cfg = dict(CAIXA_PADRAO)
+    if r:
+        cfg.update({k: float(r[k]) for k in CAIXA_PADRAO if r[k] is not None})
+    return cfg
+
+
+def dividir(ganho: float, custo: float, cfg: dict, dia: date, dias: int = 1) -> dict:
+    """Cascata acumulada de «dias» dias do mês (ganho e custo somados até hoje): o que faltou num dia ruim
+    é coberto pelo próximo dia bom, antes de separar para o Inverno e o Desenvolvimento.
+    No inverno (jun–ago) não separa para o Inverno; o que o ganho não cobre de Loja + Família sai da reserva."""
+    resto = max(ganho, 0.0)
+    out = {"reposicao": max(custo, 0.0)}
+    for chave in ("loja", "familia"):
+        out[chave] = min(resto, cfg[f"{chave}_dia"] * dias)
+        resto -= out[chave]
+    inverno_mes = dia.month in MESES_INVERNO
+    out["inverno"] = 0.0 if inverno_mes else min(resto, cfg["inverno_dia"] * dias)
+    resto -= out["inverno"]
+    out["desenvolvimento"] = resto
+    out["tirar_inverno"] = (max((cfg["loja_dia"] + cfg["familia_dia"]) * dias - max(ganho, 0.0), 0.0)) if inverno_mes else 0.0
+    return out
+
+
+async def _vendas_periodo(conn, ini: date, fim: date):
+    r = (await conn.execute(text("""
+        SELECT COALESCE(SUM(s.total), 0), COALESCE(SUM(s.qty * COALESCE(p.cost_price, 0)), 0)
+          FROM sales_rel s JOIN products p ON p.id = s.product_id
+         WHERE s.sold_at BETWEEN :i AND :f"""), {"i": ini, "f": fim})).first()
+    return float(r[0]), float(r[1])
+
+
+async def caixa(conn, dia: date = None) -> dict:
+    """Divisão de hoje, do mês (somando dia a dia) e situação da reserva de inverno."""
+    dia = dia or date.today()
+    cfg = await caixa_config(conn)
+    ini_mes = dia.replace(day=1)
+    dias_mes = (dia - ini_mes).days + 1
+    r_mes, c_mes = await _vendas_periodo(conn, ini_mes, dia)
+    mes = {"receita": r_mes, "custo": c_mes, "ganho": r_mes - c_mes,
+           **dividir(r_mes - c_mes, c_mes, cfg, dia, dias_mes)}
+    if dias_mes > 1:   # hoje = acumulado até hoje − acumulado até ontem
+        r_ant, c_ant = await _vendas_periodo(conn, ini_mes, dia - timedelta(days=1))
+        ant = dividir(r_ant - c_ant, c_ant, cfg, dia, dias_mes - 1)
+    else:
+        r_ant = c_ant = 0.0
+        ant = {k: 0.0 for k in mes}
+    receita, custo = r_mes - r_ant, c_mes - c_ant
+    hoje = {"receita": receita, "custo": custo, "ganho": receita - custo,
+            **{k: mes[k] - ant.get(k, 0.0) for k in ("reposicao", "loja", "familia", "inverno", "desenvolvimento", "tirar_inverno")}}
+    mes["precisa_loja"] = cfg["loja_dia"] * dias_mes
+    mes["precisa_familia"] = cfg["familia_dia"] * dias_mes
+    saldo = float((await conn.execute(text("SELECT COALESCE(SUM(valor), 0) FROM caixa_inverno"))).scalar())
+    guardado_mes = float((await conn.execute(text(
+        "SELECT COALESCE(SUM(valor), 0) FROM caixa_inverno WHERE dia >= :i AND valor > 0"), {"i": ini_mes})).scalar())
+    meta = cfg["inverno_meta"] or 1
+    pct = saldo / meta
+    zona = "verde" if pct > 2 / 3 else ("amarelo" if pct > 1 / 3 else "vermelho")
+    movs = (await conn.execute(text(
+        "SELECT dia, valor, nota FROM caixa_inverno ORDER BY dia DESC, id DESC LIMIT 15"))).mappings().all()
+    return {"cfg": cfg, "dia": dia, "hoje": hoje, "mes": mes, "dias_mes": dias_mes,
+            "inverno": {"saldo": saldo, "meta": cfg["inverno_meta"], "pct": pct, "zona": zona,
+                        "guardado_mes": guardado_mes, "movs": [dict(m) for m in movs]},
+            "e_inverno": dia.month in MESES_INVERNO}
+
+
+def texto_telegram_caixa(cx: dict, link: str) -> str:
+    h, m, inv = cx["hoje"], cx["mes"], cx["inverno"]
+    bola = {"verde": "🟢", "amarelo": "🟡", "vermelho": "🔴"}[inv["zona"]]
+    linhas = [
+        "\n\n💰 <b>Caixa de hoje</b>",
+        f"Vendas {brl(h['receita'])} · custo {brl(h['custo'])} → ganho <b>{brl(h['ganho'])}</b>",
+        f"🔄 Reposição {brl(h['reposicao'])} · 🧾 Loja {brl(h['loja'])} · 🏡 Família {brl(h['familia'])}"
+        + (f" · ❄️ Inverno {brl(h['inverno'])}" if not cx["e_inverno"] else "")
+        + f" · 🚀 Desenv. {brl(h['desenvolvimento'])}",
+    ]
+    if cx["e_inverno"] and h["tirar_inverno"] > 0:
+        linhas.append(f"❄️ Tirar da reserva hoje: {brl(h['tirar_inverno'])}")
+    falta_fam = m["precisa_familia"] - m["familia"]
+    linhas.append(f"No mês: ganho {brl(m['ganho'])} · Família {brl(m['familia'])} de {brl(m['precisa_familia'])}"
+                  + (f" (faltam {brl(falta_fam)})" if falta_fam > 1 else " ✅")
+                  + (f" · separar p/ Inverno {brl(m['inverno'])}, guardado {brl(inv['guardado_mes'])}" if not cx["e_inverno"] else ""))
+    linhas.append(f"{bola} Reserva inverno: {brl(inv['saldo'])} de {brl(inv['meta'])}")
+    linhas.append(f"Caixa: {link}")
+    return "\n".join(linhas)
