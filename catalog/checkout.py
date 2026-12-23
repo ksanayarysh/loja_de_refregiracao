@@ -547,6 +547,16 @@ async def _mark_paid(order_id: int, extra: str = ""):
                       pay_method, delivery_label, delivery_days, customer_doc, tecnico_codigo, desconto_tecnico,
                       desconto_pix
         """), {"id": order_id})).mappings().first()
+        # baixa no estoque na hora (o produto some do balcão e não é vendido duas vezes) — baixa_site.py
+        baixou = False
+        if row:
+            try:
+                from baixa_site import registrar_venda_site
+                async with conn.begin_nested():
+                    baixou = await registrar_venda_site(conn, order_id)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("baixa automática do pedido %s falhou", order_id)
     if not row:
         return
     items = row["items"] if isinstance(row["items"], list) else json.loads(row["items"])
@@ -588,6 +598,8 @@ async def _mark_paid(order_id: int, extra: str = ""):
         + (f"⚡ Desconto Pix: {_brl(float(row['desconto_pix']))}\n" if row.get("desconto_pix") else "")
         + ("🎁 <b>BRINDE: colocar 1 relógio de pulso no pedido!</b>\n" if _ganhou_brinde(row) else "") + "\n"
         f"{lines}\n\n{entrega}" + _margem_txt(row) + extra
+        + ("\n\n📦 Venda registrada e estoque baixado automaticamente" if baixou
+           else "\n\n⚠️ Estoque NÃO baixado: registre a venda no pedido da admin")
     )
     await _send_tg(_msg_cliente_pago(row))
 
