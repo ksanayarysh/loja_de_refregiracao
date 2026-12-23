@@ -293,9 +293,12 @@ async def edit_product_form(product_id: int, request: Request, _=Depends(basic_a
             return HTMLResponse("Produto não encontrado", status_code=404)
         categories = await _get_categories(conn)
         gas_products = await _get_gas_products(conn, exclude_id=product_id)
+        alvo_auto = None   # alvo atual do pulmão automático (reposicao_core)
+        if (await conn.execute(text("SELECT to_regclass('public.pulmao')"))).scalar():
+            alvo_auto = (await conn.execute(text("SELECT alvo FROM pulmao WHERE product_id = :id"), {"id": product_id})).scalar()
     return templates.TemplateResponse("edit_product.html", {
         "request": request, "product": product, "categories": categories,
-        "gas_products": gas_products,
+        "gas_products": gas_products, "alvo_auto": alvo_auto,
     })
 
 

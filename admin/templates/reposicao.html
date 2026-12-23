@@ -43,7 +43,7 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
   {% for i in lista %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>
-      <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}</div></td>
+      <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}{% if i.ajuste %} · alvo {{ i.ajuste }} em {{ i.ajustado_em.strftime('%d/%m') }}{% endif %}</div></td>
     <td class="n"><b>{{ i.estoque_txt }}</b> / {{ i.alvo_txt }} {{ i.unit }}
       <div class="barra"><span style="width:{{ [ (i.pct * 100)|int, 100 ]|min }}%;background:{{ '#dc2626' if i.zona == 'vermelho' else ('#f59e0b' if i.zona == 'amarelo' else '#16a34a') }}"></span></div></td>
     <td class="n">{{ i.vindo_txt or '' }}</td>
@@ -62,6 +62,16 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
 {{ tabela(rep.vermelho, "Nada urgente. 👏") }}</div>
 <div class="card" id="amarelo"><h2>🟡 Pedir</h2><p class="hint">Entre 1/3 e 2/3 do alvo: hora de repor o que vendeu.</p>
 {{ tabela(rep.amarelo, "Nada para pedir agora.") }}</div>
+{% set recentes = rep.mapa.values()|selectattr('ajustado_em')|list %}
+{% if recentes %}
+<div class="card" id="ajustes"><h2>🔁 Alvos ajustados sozinhos (últimos ajustes)</h2>
+<p class="hint">↑ ficou muito no vermelho (metade do prazo ou mais) → alvo +1/3. ↓ ficou 3 prazos seguidos só no verde → alvo −1/3.
+Para travar um alvo, preencha «Estoque alvo» no produto.</p>
+<table><tr><th>Produto</th><th class="n">Ajuste</th><th class="n">Quando</th></tr>
+{% for i in recentes|sort(attribute='ajustado_em', reverse=True) %}{% if loop.index <= 30 %}
+<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td><td class="n">{{ i.ajuste }} {{ i.unit }}</td>
+<td class="n">{{ i.ajustado_em.strftime('%d/%m') }}</td></tr>{% endif %}{% endfor %}</table></div>
+{% endif %}
 <div class="card" id="excesso"><h2>⚪ Excesso</h2><p class="hint">Mais que o dobro do alvo: dinheiro parado além do necessário. Não comprar até baixar.</p>
 {% if rep.excesso %}<table><tr><th>Produto</th><th class="n">Tem / alvo</th><th class="n">Excesso (custo)</th></tr>
 {% for i in rep.excesso %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td>

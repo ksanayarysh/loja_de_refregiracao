@@ -93,7 +93,7 @@
           <div><label for="prazo_entrega">Prazo de entrega (dias)</label>
             <input id="prazo_entrega" name="prazo_entrega" inputmode="numeric" value="{{ product.prazo_entrega or '' }}" placeholder="7 (padrão)"></div>
           <div><label for="estoque_alvo">Estoque alvo</label>
-            <input id="estoque_alvo" name="estoque_alvo" inputmode="decimal" value="{{ ('%g'|format(product.estoque_alvo|float)) if product.estoque_alvo else '' }}" placeholder="automático"></div>
+            <input id="estoque_alvo" name="estoque_alvo" inputmode="decimal" value="{{ ('%g'|format(product.estoque_alvo|float)) if product.estoque_alvo else '' }}" placeholder="automático{% if alvo_auto %} (hoje {{ '%g'|format(alvo_auto|float) }}){% endif %}"></div>
         </div>
         <div class="hint">Reposição (pulmão): vazio = automático pelas vendas. Preencha o prazo se este fornecedor demora mais ou menos que 7 dias.</div>
 

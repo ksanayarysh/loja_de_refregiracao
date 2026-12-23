@@ -22,6 +22,12 @@ async def _garantir(conn):
         product_id INT PRIMARY KEY, criado_em TIMESTAMPTZ DEFAULT NOW())"""))
     await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS prazo_entrega INT"))
     await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS estoque_alvo NUMERIC(10,3)"))
+    # pulmão dinâmico: alvo guardado por produto + a zona de cada dia (para ajustar o alvo sozinho)
+    await conn.execute(text("""CREATE TABLE IF NOT EXISTS pulmao (
+        product_id INT PRIMARY KEY, alvo NUMERIC(10,3) NOT NULL, criado DATE NOT NULL DEFAULT CURRENT_DATE,
+        ajustado_em DATE, ajuste TEXT)"""))
+    await conn.execute(text("""CREATE TABLE IF NOT EXISTS pulmao_zona (
+        product_id INT NOT NULL, dia DATE NOT NULL, zona TEXT NOT NULL, PRIMARY KEY (product_id, dia))"""))
 
 
 def _eh_un(unit: str) -> bool:
@@ -80,13 +86,26 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
              WHERE sold_at >= :ini GROUP BY 1, 2"""), {"ini": ini})).all():
         vendas.setdefault(pid, {})[dia] = max(float(q or 0), 0.0)
 
-    vermelho, amarelo, verde, excesso, mapa = [], [], [], [], {}
+    guardado = {r["product_id"]: dict(r) for r in (await conn.execute(text("SELECT * FROM pulmao"))).mappings().all()}
+    historico = {}
+    for pid, dia, zona_dia in (await conn.execute(text(
+            "SELECT product_id, dia, zona FROM pulmao_zona WHERE dia >= :d"), {"d": hoje - timedelta(days=120)})).all():
+        historico.setdefault(pid, {})[dia] = zona_dia
+
+    def _zona(pr, al):
+        pc = pr / al
+        return pc, ("vermelho" if pc <= 1 / 3 else ("amarelo" if pc <= 2 / 3 else ("excesso" if pc > 2 else "verde")))
+
+    vermelho, amarelo, verde, excesso, mapa, ajustes = [], [], [], [], {}, []
     for r in rows:
         v = vendas.get(r["id"], {})
         prazo = int(r["prazo_entrega"] or prazo_padrao)
         dias_venda = sum(1 for q in v.values() if q > 0)
+        g = guardado.get(r["id"])
         if r["estoque_alvo"] is not None and float(r["estoque_alvo"]) > 0:
             alvo, manual = float(r["estoque_alvo"]), True
+        elif g:
+            alvo, manual = float(g["alvo"]), False
         elif dias_venda >= 2:
             serie = [v.get(ini + timedelta(days=i), 0.0) for i in range(DIAS_HISTORICO)]
             janela = sum(serie[:prazo])
@@ -95,15 +114,56 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
                 janela += serie[i] - serie[i - prazo]
                 maior = max(maior, janela)
             alvo, manual = _arred(max(maior * FATOR_SEGURANCA, float(r["min_stock"])), r["unit"]), False
+            if alvo > 0:
+                await conn.execute(text("INSERT INTO pulmao (product_id, alvo) VALUES (:p, :a) ON CONFLICT DO NOTHING"),
+                                   {"p": r["id"], "a": alvo})
+                g = {"alvo": alvo, "criado": hoje, "ajustado_em": None, "ajuste": None}
         else:
             continue  # sem venda repetida: fica fora do pulmão (novidade, sob encomenda ou parado)
         if alvo <= 0:
             continue
         prateleira = float(r["estoque"]) + float(r["kg_botijas"])
         vindo = float(r["pedido"]) + float(r["pedir"]) + float(r["kg_vindo"])
+        pct, zona = _zona(prateleira, alvo)
+        hist = historico.setdefault(r["id"], {})
+        hist[hoje] = zona
+        await conn.execute(text("""INSERT INTO pulmao_zona (product_id, dia, zona) VALUES (:p, :d, :z)
+                                   ON CONFLICT (product_id, dia) DO UPDATE SET zona = :z"""),
+                           {"p": r["id"], "d": hoje, "z": zona})
+        # ajuste automático (DBM do Goldratt), só para alvo automático e depois de um prazo desde o último ajuste:
+        #  ↑ muito vermelho: metade (ou mais) dos dias do último prazo no vermelho → alvo + 1/3
+        #  ↓ muito verde: 3 prazos seguidos sempre verde/excesso → alvo − 1/3
+        if not manual and g:
+            desde = g["ajustado_em"] or g["criado"]
+            dias_desde = (hoje - desde).days
+            ultimos = [hist.get(hoje - timedelta(days=i)) for i in range(prazo)]
+            vermelhos = sum(1 for z in ultimos if z == "vermelho")
+            novo, seta = None, ""
+            if dias_desde >= prazo and vermelhos >= max(2, math.ceil(prazo / 2)):
+                novo = _arred(alvo * 4 / 3, r["unit"])
+                if novo <= alvo:
+                    novo = alvo + (1 if _eh_un(r["unit"]) else 0.1)
+                seta = "↑"
+            elif dias_desde >= 3 * prazo:
+                janela_v = [hist.get(hoje - timedelta(days=i)) for i in range(3 * prazo)]
+                registrados = [z for z in janela_v if z]
+                if len(registrados) >= 2 * prazo and all(z in ("verde", "excesso") for z in registrados):
+                    minimo = 1.0 if _eh_un(r["unit"]) else 0.1
+                    novo = max(minimo, (math.floor(alvo * 2 / 3) if _eh_un(r["unit"]) else math.floor(alvo * 20 / 3) / 10))
+                    seta = "↓" if novo < alvo else ""
+                    if not seta:
+                        novo = None
+            if novo is not None:
+                await conn.execute(text("UPDATE pulmao SET alvo = :a, ajustado_em = :d, ajuste = :s WHERE product_id = :p"),
+                                   {"a": novo, "d": hoje, "s": f"{seta} {_fmt_q(alvo, r['unit'])}→{_fmt_q(novo, r['unit'])}", "p": r["id"]})
+                ajustes.append({"id": r["id"], "name": r["name"], "seta": seta,
+                                "de": _fmt_q(alvo, r["unit"]), "para": _fmt_q(novo, r["unit"]), "unit": r["unit"]})
+                g = {**g, "ajustado_em": hoje, "ajuste": f"{seta} {_fmt_q(alvo, r['unit'])}→{_fmt_q(novo, r['unit'])}"}
+                alvo = novo
+                pct, zona = _zona(prateleira, alvo)
+                await conn.execute(text("UPDATE pulmao_zona SET zona = :z WHERE product_id = :p AND dia = :d"),
+                                   {"z": zona, "p": r["id"], "d": hoje})
         falta = max(alvo - prateleira - vindo, 0.0)
-        pct = prateleira / alvo
-        zona = "vermelho" if pct <= 1 / 3 else ("amarelo" if pct <= 2 / 3 else ("excesso" if pct > 2 else "verde"))
         item = {
             "id": r["id"], "name": r["name"], "unit": r["unit"], "zona": zona, "pct": pct,
             "alvo": alvo, "alvo_txt": _fmt_q(alvo, r["unit"]), "manual": manual, "prazo": prazo,
@@ -111,6 +171,8 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
             "vindo": vindo, "vindo_txt": _fmt_q(vindo, r["unit"]) if vindo > 0 else "",
             "falta": falta, "comprar_txt": "", "comprar_qtd": "", "lista_id": r["id"],
             "custo": float(r["custo"]), "valor_excesso": max(prateleira - alvo, 0) * float(r["custo"]),
+            "ajuste": (g or {}).get("ajuste") if not manual else None,
+            "ajustado_em": (g or {}).get("ajustado_em") if not manual else None,
         }
         if falta > 0:
             item["comprar_qtd"] = _fmt_q(falta, r["unit"])
@@ -125,7 +187,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
     amarelo.sort(key=lambda x: x["pct"])
     excesso.sort(key=lambda x: -x["valor_excesso"])
     return {"vermelho": vermelho, "amarelo": amarelo, "verde": verde, "excesso": excesso, "mapa": mapa,
-            "prazo": prazo_padrao}
+            "prazo": prazo_padrao, "ajustes": ajustes}
 
 
 async def calcular_encalhados(conn, dias: int = DIAS_ENCALHE) -> dict:
@@ -189,9 +251,13 @@ def texto_telegram_reposicao(rep: dict, link: str) -> str:
         return f"  • {i['name'][:55]} — tem {i['estoque_txt']} de {i['alvo_txt']}{vindo} → comprar {i['comprar_txt']}"
     red = [i for i in rep["vermelho"] if i["comprar_txt"]]
     yel = [i for i in rep["amarelo"] if i["comprar_txt"]]
-    if not red and not yel:
+    aj = rep.get("ajustes") or []
+    if not red and not yel and not aj:
         return ""
     partes = []
+    if aj:
+        partes.append("🔁 <b>Alvo ajustado hoje</b>\n" + "\n".join(
+            f"  • {a['seta']} {a['name'][:50]}: {a['de']} → {a['para']} {a['unit']}" for a in aj[:10]))
     if red:
         partes.append(f"🔴 <b>Urgente ({len(red)})</b>\n" + "\n".join(linha(i) for i in red[:12])
                       + (f"\n  + {len(red) - 12} itens" if len(red) > 12 else ""))
