@@ -35,8 +35,9 @@
 {#- product_card(slug, label=...)  — formato novo
     product_card(slug, name, href, msg, track) — formato antigo (compressor-de-geladeira): name/href/msg/track são
     aceitos por compatibilidade; o cartão usa os dados do banco. -#}
-{% macro product_card(slug, name='', href='', msg='', track='', label='') -%}
+{% macro product_card(slug, name='', href='', msg='', track='', label='', alt='') -%}
 {%- set p = products.get(slug) if products else none -%}
+{%- if not p and alt and products -%}{%- set p = products.get(alt) -%}{%- endif -%}
 {%- set in_stock = (p.in_stock if p and p.in_stock is defined else (p and (p.current_stock or 0) > 0)) -%}
 {%- if p and p.sale_price -%}
 {%- set per = '/' ~ p.unit if p.unit in ('kg', 'm', 'l') else '' -%}
