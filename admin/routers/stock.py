@@ -185,10 +185,18 @@ async def stock_balance_v2(request: Request, _=Depends(basic_auth)):
             ORDER BY COALESCE(c.name, 'Outro'), p.name
         """))
         stock_summary = summary_res.mappings().all()
+    # zona do pulmão (🔴🟡🟢) de cada produto — reposicao_core.calcular_reposicao
+    try:
+        from routers.reposicao_core import calcular_reposicao
+        async with engine.begin() as conn:
+            pulmao = (await calcular_reposicao(conn))["mapa"]
+    except Exception:
+        pulmao = {}
 
     return templates.TemplateResponse("stock_balance_v2.html", {
         "request": request,
         "stock_summary": stock_summary,
+        "pulmao": pulmao,
         "added":   request.query_params.get("added")   == "1",
         "deleted": request.query_params.get("deleted") == "1",
         "edited":  request.query_params.get("edited")  == "1",

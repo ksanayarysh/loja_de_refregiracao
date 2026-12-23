@@ -3,8 +3,7 @@
 ATENÇÃO: este arquivo existe igual em admin/routers/reposicao_core.py e catalog/reposicao_core.py
 (os dois serviços sobem separados no Railway). Ao mudar um, copie para o outro.
 
-Reposição: ritmo de venda (60% últimos 30 dias + 40% últimos 90) contra o estoque, levando em conta
-o prazo de entrega (a loja não consegue repor rápido). Gás por kg conta as botijas fechadas.
+Reposição: pulmão (buffer) do Goldratt — repõe o que vendeu até o estoque alvo; zonas 🔴🟡🟢 (ver calcular_reposicao).
 Encalhados: com estoque, sem venda há 120+ dias e no estoque há 120+ dias.
 """
 import math
@@ -12,91 +11,121 @@ from datetime import date, timedelta
 
 from sqlalchemy import text
 
-PRAZO_PADRAO = 10      # dias até a mercadoria chegar
-COBERTURA_PADRAO = 30  # comprar para quantos dias de venda depois que chegar
+PRAZO_PADRAO = 7       # dias até a mercadoria chegar (padrão; cada produto pode ter o seu)
+FATOR_SEGURANCA = 1.2  # alvo = maior venda já vista dentro do prazo × este fator
+DIAS_HISTORICO = 90
 DIAS_ENCALHE = 120
 
 
 async def _garantir(conn):
     await conn.execute(text("""CREATE TABLE IF NOT EXISTS reposicao_ignorar (
         product_id INT PRIMARY KEY, criado_em TIMESTAMPTZ DEFAULT NOW())"""))
+    await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS prazo_entrega INT"))
+    await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS estoque_alvo NUMERIC(10,3)"))
+
+
+def _eh_un(unit: str) -> bool:
+    return (unit or "un").lower() in ("un", "und", "unid", "pc", "pç", "par", "kit", "cx", "rolo", "pct")
 
 
 def _fmt_q(q: float, unit: str) -> str:
-    if (unit or "un").lower() in ("un", "und", "unid", "pc", "pç"):
+    if _eh_un(unit):
         return str(int(math.ceil(q - 1e-9)))
     return (f"{q:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
 
 
-async def calcular_reposicao(conn, prazo: int = PRAZO_PADRAO, cobertura: int = COBERTURA_PADRAO) -> dict:
+def _arred(q: float, unit: str) -> float:
+    return float(math.ceil(q - 1e-9)) if _eh_un(unit) else math.ceil(q * 10 - 1e-9) / 10
+
+
+async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
+    """Pulmão (buffer) por produto, pelo método do Goldratt:
+    alvo = maior quantidade vendida em qualquer janela de «prazo» dias nos últimos 90 dias × 1,2
+    (ou o alvo manual do produto). Zona pelo que tem na prateleira:
+    🔴 até 1/3 do alvo · 🟡 até 2/3 · 🟢 acima · ⚪ excesso (mais que o dobro do alvo).
+    Comprar = alvo − prateleira − já pedido − já na lista «a pedir» (repõe exatamente o que vendeu).
+    Gás por kg conta as botijas fechadas e o pedido sai em botijas."""
     await _garantir(conn)
     hoje = date.today()
-    rows = (await conn.execute(text("""
-        WITH est AS (SELECT product_id, SUM(qty) AS q FROM stock_movements GROUP BY product_id),
-             v AS (SELECT product_id,
-                          SUM(qty) FILTER (WHERE sold_at >= :d30) AS v30,
-                          SUM(qty) FILTER (WHERE sold_at >= :d90) AS v90,
-                          COUNT(DISTINCT sold_at) FILTER (WHERE sold_at >= :d90 AND qty > 0) AS dias90,
-                          MAX(sold_at) FILTER (WHERE qty > 0) AS ultima
-                     FROM sales_rel WHERE sold_at >= :d90 GROUP BY product_id),
+    ini = hoje - timedelta(days=DIAS_HISTORICO - 1)
+    tem_lista = bool((await conn.execute(text("SELECT to_regclass('public.shopping_list')"))).scalar())
+    lista_sql = """, lista AS (SELECT product_id,
+                          SUM(qty_needed) FILTER (WHERE status = 'pedido') AS pedido,
+                          SUM(qty_needed) FILTER (WHERE status = 'pedir') AS pedir
+                     FROM shopping_list GROUP BY product_id)""" if tem_lista else \
+        ", lista AS (SELECT NULL::int AS product_id, 0::numeric AS pedido, 0::numeric AS pedir WHERE FALSE)"
+    rows = (await conn.execute(text(f"""
+        WITH est AS (SELECT product_id, SUM(qty) AS q FROM stock_movements GROUP BY product_id)
+        {lista_sql},
              bot AS (SELECT b.linked_product_id AS pid, SUM(COALESCE(e.q, 0) * b.linked_qty) AS kg,
+                            SUM((COALESCE(l.pedido, 0) + COALESCE(l.pedir, 0)) * b.linked_qty) AS kg_vindo,
                             MIN(b.name) AS nome_botija, MIN(b.linked_qty) AS kg_botija, MIN(b.id) AS botija_id
-                       FROM products b LEFT JOIN est e ON e.product_id = b.id
+                       FROM products b LEFT JOIN est e ON e.product_id = b.id LEFT JOIN lista l ON l.product_id = b.id
                       WHERE b.linked_product_id IS NOT NULL AND b.active GROUP BY b.linked_product_id)
         SELECT p.id, p.name, COALESCE(p.unit, 'un') AS unit, COALESCE(p.min_stock, 0) AS min_stock,
-               COALESCE(p.cost_price, 0) AS custo, COALESCE(e.q, 0) AS estoque,
-               COALESCE(v.v30, 0) AS v30, COALESCE(v.v90, 0) AS v90, COALESCE(v.dias90, 0) AS dias90, v.ultima,
-               COALESCE(bot.kg, 0) AS kg_botijas, bot.nome_botija, bot.kg_botija, bot.botija_id,
-               (p.linked_product_id IS NOT NULL) AS eh_botija
+               p.prazo_entrega, p.estoque_alvo, COALESCE(p.cost_price, 0) AS custo,
+               COALESCE(e.q, 0) AS estoque, COALESCE(l.pedido, 0) AS pedido, COALESCE(l.pedir, 0) AS pedir,
+               COALESCE(bot.kg, 0) AS kg_botijas, COALESCE(bot.kg_vindo, 0) AS kg_vindo,
+               bot.nome_botija, bot.kg_botija, bot.botija_id
           FROM products p
           LEFT JOIN est e ON e.product_id = p.id
-          LEFT JOIN v ON v.product_id = p.id
+          LEFT JOIN lista l ON l.product_id = p.id
           LEFT JOIN bot ON bot.pid = p.id
-         WHERE p.active AND NOT COALESCE(p.sob_encomenda, FALSE)
+         WHERE p.active AND NOT COALESCE(p.sob_encomenda, FALSE) AND p.linked_product_id IS NULL
            AND p.id NOT IN (SELECT product_id FROM reposicao_ignorar)
-    """), {"d30": hoje - timedelta(days=30), "d90": hoje - timedelta(days=90)})).mappings().all()
+    """))).mappings().all()
+    vendas = {}
+    for pid, dia, q in (await conn.execute(text("""
+            SELECT product_id, sold_at, SUM(qty) FROM sales_rel
+             WHERE sold_at >= :ini GROUP BY 1, 2"""), {"ini": ini})).all():
+        vendas.setdefault(pid, {})[dia] = max(float(q or 0), 0.0)
 
-    pedir_ja, semana, zerados = [], [], []
+    vermelho, amarelo, verde, excesso, mapa = [], [], [], [], {}
     for r in rows:
-        if r["eh_botija"]:
-            continue  # a botija entra no cálculo do gás por kg
-        v30, v90 = max(float(r["v30"]), 0), max(float(r["v90"]), 0)
-        ritmo = 0.6 * v30 / 30 + 0.4 * v90 / 90          # por dia
-        estoque = float(r["estoque"])
-        total = estoque + float(r["kg_botijas"])          # gás: kg soltos + botijas fechadas
-        minimo = float(r["min_stock"])
-        if r["dias90"] < 2 and not (minimo > 0 and total <= minimo):
-            continue  # venda única não é tendência
-        dias = total / ritmo if ritmo > 0 else None
-        falta = max(ritmo * (prazo + cobertura) - total, 0)
-        if minimo > 0:
-            falta = max(falta, minimo * 2 - total)
-        item = {
-            "id": r["id"], "name": r["name"], "unit": r["unit"], "estoque": total,
-            "estoque_txt": _fmt_q(total, r["unit"]) if total > 0 else "0",
-            "dias": None if dias is None else int(dias), "v30": v30, "v90": v90,
-            "ultima": r["ultima"], "custo": float(r["custo"]),
-            "comprar_txt": _fmt_q(falta, r["unit"]) + " " + r["unit"],
-            "lista_id": r["id"], "comprar_qtd": _fmt_q(falta, r["unit"]),
-            "tendencia": "↑" if v30 / 30 > v90 / 90 * 1.25 else ("↓" if v30 / 30 < v90 / 90 * 0.75 else ""),
-        }
-        if r["kg_botija"] and falta > 0:
-            n = math.ceil(falta / float(r["kg_botija"]))
-            item["comprar_txt"] = f"{n} botija{'s' if n > 1 else ''} ({r['nome_botija']})"
-            item["lista_id"], item["comprar_qtd"] = r["botija_id"], str(n)
-        if falta <= 0:
+        v = vendas.get(r["id"], {})
+        prazo = int(r["prazo_entrega"] or prazo_padrao)
+        dias_venda = sum(1 for q in v.values() if q > 0)
+        if r["estoque_alvo"] is not None and float(r["estoque_alvo"]) > 0:
+            alvo, manual = float(r["estoque_alvo"]), True
+        elif dias_venda >= 2:
+            serie = [v.get(ini + timedelta(days=i), 0.0) for i in range(DIAS_HISTORICO)]
+            janela = sum(serie[:prazo])
+            maior = janela
+            for i in range(prazo, DIAS_HISTORICO):
+                janela += serie[i] - serie[i - prazo]
+                maior = max(maior, janela)
+            alvo, manual = _arred(max(maior * FATOR_SEGURANCA, float(r["min_stock"])), r["unit"]), False
+        else:
+            continue  # sem venda repetida: fica fora do pulmão (novidade, sob encomenda ou parado)
+        if alvo <= 0:
             continue
-        item["valor"] = falta * float(r["custo"])
-        if total <= 0:
-            zerados.append(item)
-        elif (dias is not None and dias <= prazo) or (minimo > 0 and total <= minimo):
-            pedir_ja.append(item)
-        elif dias is not None and dias <= prazo + 14:
-            semana.append(item)
-    zerados.sort(key=lambda x: -x["v90"])
-    pedir_ja.sort(key=lambda x: (x["dias"] if x["dias"] is not None else 0))
-    semana.sort(key=lambda x: x["dias"])
-    return {"zerados": zerados, "pedir_ja": pedir_ja, "semana": semana, "prazo": prazo, "cobertura": cobertura}
+        prateleira = float(r["estoque"]) + float(r["kg_botijas"])
+        vindo = float(r["pedido"]) + float(r["pedir"]) + float(r["kg_vindo"])
+        falta = max(alvo - prateleira - vindo, 0.0)
+        pct = prateleira / alvo
+        zona = "vermelho" if pct <= 1 / 3 else ("amarelo" if pct <= 2 / 3 else ("excesso" if pct > 2 else "verde"))
+        item = {
+            "id": r["id"], "name": r["name"], "unit": r["unit"], "zona": zona, "pct": pct,
+            "alvo": alvo, "alvo_txt": _fmt_q(alvo, r["unit"]), "manual": manual, "prazo": prazo,
+            "estoque": prateleira, "estoque_txt": _fmt_q(max(prateleira, 0), r["unit"]),
+            "vindo": vindo, "vindo_txt": _fmt_q(vindo, r["unit"]) if vindo > 0 else "",
+            "falta": falta, "comprar_txt": "", "comprar_qtd": "", "lista_id": r["id"],
+            "custo": float(r["custo"]), "valor_excesso": max(prateleira - alvo, 0) * float(r["custo"]),
+        }
+        if falta > 0:
+            item["comprar_qtd"] = _fmt_q(falta, r["unit"])
+            item["comprar_txt"] = f"{item['comprar_qtd']} {r['unit']}"
+            if r["kg_botija"]:
+                n = math.ceil(falta / float(r["kg_botija"]))
+                item["comprar_txt"] = f"{n} botija{'s' if n > 1 else ''} ({r['nome_botija']})"
+                item["lista_id"], item["comprar_qtd"] = r["botija_id"], str(n)
+        mapa[r["id"]] = item
+        {"vermelho": vermelho, "amarelo": amarelo, "verde": verde, "excesso": excesso}[zona].append(item)
+    vermelho.sort(key=lambda x: x["pct"])
+    amarelo.sort(key=lambda x: x["pct"])
+    excesso.sort(key=lambda x: -x["valor_excesso"])
+    return {"vermelho": vermelho, "amarelo": amarelo, "verde": verde, "excesso": excesso, "mapa": mapa,
+            "prazo": prazo_padrao}
 
 
 async def calcular_encalhados(conn, dias: int = DIAS_ENCALHE) -> dict:
@@ -156,18 +185,20 @@ def brl(v: float) -> str:
 
 def texto_telegram_reposicao(rep: dict, link: str) -> str:
     def linha(i):
-        d = f"{i['dias']} dias" if i["dias"] is not None else "—"
-        return f"  • {i['name'][:55]} — tem {i['estoque_txt']} ({d}) → comprar {i['comprar_txt']}"
-    partes = []
-    if rep["zerados"]:
-        partes.append("❌ <b>Acabou e vende:</b>\n" + "\n".join(linha(i) for i in rep["zerados"][:8]))
-    if rep["pedir_ja"]:
-        partes.append(f"🔴 <b>Pedir já</b> (acaba antes de chegar, prazo {rep['prazo']} dias):\n"
-                      + "\n".join(linha(i) for i in rep["pedir_ja"][:10]))
-    if not partes:
+        vindo = f", já vem {i['vindo_txt']}" if i["vindo_txt"] else ""
+        return f"  • {i['name'][:55]} — tem {i['estoque_txt']} de {i['alvo_txt']}{vindo} → comprar {i['comprar_txt']}"
+    red = [i for i in rep["vermelho"] if i["comprar_txt"]]
+    yel = [i for i in rep["amarelo"] if i["comprar_txt"]]
+    if not red and not yel:
         return ""
-    extra = f"\n🟡 Pedir nas próximas 2 semanas: {len(rep['semana'])} itens" if rep["semana"] else ""
-    return "\n\n🛒 <b>Reposição</b>\n" + "\n\n".join(partes) + extra + f"\nLista completa: {link}"
+    partes = []
+    if red:
+        partes.append(f"🔴 <b>Urgente ({len(red)})</b>\n" + "\n".join(linha(i) for i in red[:12])
+                      + (f"\n  + {len(red) - 12} itens" if len(red) > 12 else ""))
+    if yel:
+        partes.append(f"🟡 <b>Pedir ({len(yel)})</b>\n" + "\n".join(linha(i) for i in yel[:10])
+                      + (f"\n  + {len(yel) - 10} itens" if len(yel) > 10 else ""))
+    return "\n\n🛒 <b>Reposição (pulmão)</b>\n" + "\n\n".join(partes) + f"\nLista completa: {link}"
 
 
 def texto_telegram_encalhados(enc: dict, link: str) -> str:

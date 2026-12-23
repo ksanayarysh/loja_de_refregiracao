@@ -89,6 +89,14 @@
           <input id="linked_qty" name="linked_qty" inputmode="decimal" value="{{ product.linked_qty or '' }}" placeholder="Ex.: 10.000">
         </div>
 
+        <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div><label for="prazo_entrega">Prazo de entrega (dias)</label>
+            <input id="prazo_entrega" name="prazo_entrega" inputmode="numeric" value="{{ product.prazo_entrega or '' }}" placeholder="7 (padrão)"></div>
+          <div><label for="estoque_alvo">Estoque alvo</label>
+            <input id="estoque_alvo" name="estoque_alvo" inputmode="decimal" value="{{ ('%g'|format(product.estoque_alvo|float)) if product.estoque_alvo else '' }}" placeholder="automático"></div>
+        </div>
+        <div class="hint">Reposição (pulmão): vazio = automático pelas vendas. Preencha o prazo se este fornecedor demora mais ou menos que 7 dias.</div>
+
         <label for="shelf_code">Código da prateleira</label>
         <input id="shelf_code" name="shelf_code" value="{{ product.shelf_code or '' }}" placeholder="Ex.: A3, Corredor 2" autocomplete="off">
 

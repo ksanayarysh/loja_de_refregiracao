@@ -8,18 +8,15 @@ from sqlalchemy import text
 
 from dependencies import engine, templates, basic_auth
 from routers.reposicao_core import (calcular_reposicao, calcular_encalhados, brl,
-                                    PRAZO_PADRAO, COBERTURA_PADRAO, _garantir)
+                                    PRAZO_PADRAO, _garantir)
 
 router = APIRouter()
 
 
 @router.get("/reports/reposicao", response_class=HTMLResponse)
-async def reposicao_page(request: Request, prazo: int = Query(PRAZO_PADRAO), cobertura: int = Query(COBERTURA_PADRAO),
-                         ok: str = "", _=Depends(basic_auth)):
-    prazo = min(max(prazo, 1), 90)
-    cobertura = min(max(cobertura, 7), 120)
+async def reposicao_page(request: Request, ok: str = "", _=Depends(basic_auth)):
     async with engine.begin() as conn:
-        rep = await calcular_reposicao(conn, prazo, cobertura)
+        rep = await calcular_reposicao(conn)
         enc = await calcular_encalhados(conn)
         ignorados = (await conn.execute(text(
             "SELECT p.id, p.name FROM reposicao_ignorar i JOIN products p ON p.id = i.product_id ORDER BY p.name"

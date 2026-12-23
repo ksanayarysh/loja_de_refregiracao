@@ -1,6 +1,12 @@
 {% extends '_base_admin.html' %}
 {% block title %}Estoque — M.T.F{% endblock %}
 {% block extra_styles %}
+    .badge.zona-vermelho{background:#fee2e2;color:#b91c1c;} .badge.zona-amarelo{background:#fef3c7;color:#92400e;}
+    .badge.zona-verde{background:#dcfce7;color:#166534;} .badge.zona-excesso{background:#f3f4f6;color:#555;}
+    .badge small{font-weight:600;opacity:.8;margin-left:4px;}
+    .zona-buy{font-size:.72rem;color:#b91c1c;font-weight:800;margin-top:2px;}
+    .filter-btn.f-red.active{background:#dc2626;color:#fff;border-color:#dc2626;} .filter-btn.f-yel.active{background:#f59e0b;color:#fff;border-color:#f59e0b;}
+
 
     .content{display:flex;flex-direction:column;gap:16px;overflow-x:auto;}
     .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -92,6 +98,8 @@
       <input type="text" id="searchInput" placeholder="🔍 Buscar produto ou categoria..." oninput="filterTable()">
       <div class="filter-btns">
         <button class="filter-btn active"  id="f-all"   onclick="setFilter('all')">Todos</button>
+        <button class="filter-btn f-red" id="f-red" onclick="setFilter('red')">🔴 Urgente</button>
+        <button class="filter-btn f-yel" id="f-yel" onclick="setFilter('yel')">🟡 Pedir</button>
         <button class="filter-btn f-empty" id="f-empty" onclick="setFilter('empty')">❌ Sem estoque</button>
       </div>
     </div>
@@ -146,13 +154,19 @@
               </tr>
             {% endif %}
 
-            <tr class="row-{{ cls }}" data-name="{{ s.name | lower }}" data-cat="{{ cat | lower }}" data-status="{{ cls }}">
+            {% set pz = none if s.is_botija else pulmao.get(s.id) %}
+            <tr class="row-{{ cls }}" data-name="{{ s.name | lower }}" data-cat="{{ cat | lower }}" data-status="{{ cls }}" data-zona="{{ pz.zona if pz else '' }}">
               <td class="td-name" title="{{ s.name }}">{{ s.name }}</td>
               <td style="color:#888;">{{ s.unit }}</td>
               <td style="text-align:right;">
                 <span class="stock-val {{ cls }}">{{ stfmt }}</span>
               </td>
-              <td><span class="badge {{ cls }}">{% if cls == 'ok' %}✅ Ok{% else %}❌ Sem estoque{% endif %}</span></td>
+              <td>{% if pz and not s.is_botija %}
+                <span class="badge zona-{{ pz.zona }}" title="Tem {{ pz.estoque_txt }} de alvo {{ pz.alvo_txt }} (prazo {{ pz.prazo }} d){% if pz.vindo_txt %} · já vem {{ pz.vindo_txt }}{% endif %}">
+                  {% if pz.zona == 'vermelho' %}🔴 Urgente{% elif pz.zona == 'amarelo' %}🟡 Pedir{% elif pz.zona == 'excesso' %}⚪ Excesso{% else %}🟢 Ok{% endif %}
+                  <small>{{ pz.estoque_txt }}/{{ pz.alvo_txt }}</small></span>
+                {% if pz.comprar_txt and pz.zona in ('vermelho', 'amarelo') %}<div class="zona-buy">comprar {{ pz.comprar_txt.split(' (')[0] }}</div>{% endif %}
+              {% else %}<span class="badge {{ cls }}">{% if cls == 'ok' %}✅ Ok{% else %}❌ Sem estoque{% endif %}</span>{% endif %}</td>
               <td>
                 <div class="td-actions">
                   <a class="act-btn" href="/stock/new?product_id={{ s.id }}">+ Entrada</a>
@@ -164,7 +178,8 @@
                   </form>
                   {% endif %}
                   <form method="post" action="/shopping-list/add" style="margin:0">
-                    <input type="hidden" name="product_id" value="{{ s.id }}">
+                    <input type="hidden" name="product_id" value="{{ pz.lista_id if pz and pz.comprar_qtd and not s.is_botija else s.id }}">
+                    {% if pz and pz.comprar_qtd and not s.is_botija %}<input type="hidden" name="qty_needed" value="{{ pz.comprar_qtd }}">{% endif %}
                     <button type="submit" class="act-btn" title="Adicionar à lista de compras">🛒</button>
                   </form>
                 </div>
@@ -185,7 +200,7 @@ let sortAsc = true;
 
 function setFilter(f) {
   currentFilter = f;
-  ['all','empty'].forEach(id => {
+  ['all','red','yel','empty'].forEach(id => {
     const btn = document.getElementById('f-' + id);
     btn.classList.remove('active');
   });
@@ -204,8 +219,11 @@ function filterTable() {
     const status = row.dataset.status;
     const _nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const matchSearch = !q || _nrm(name).includes(_nrm(q)) || _nrm(cat).includes(_nrm(q));
+    const zona = row.dataset.zona || '';
     const matchFilter = currentFilter === 'all'
-      || (currentFilter === 'empty' && status === 'empty');
+      || (currentFilter === 'empty' && status === 'empty')
+      || (currentFilter === 'red' && zona === 'vermelho')
+      || (currentFilter === 'yel' && zona === 'amarelo');
     row.style.display = (matchSearch && matchFilter) ? '' : 'none';
   });
 

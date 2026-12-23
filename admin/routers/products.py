@@ -276,12 +276,15 @@ async def edit_product_form(product_id: int, request: Request, _=Depends(basic_a
         await _ensure_gas_link_columns(conn)
         await _ensure_google_category_column(conn)
         await _ensure_promo_column(conn)
+        await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS prazo_entrega INT"))
+        await conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS estoque_alvo NUMERIC(10,3)"))
 
     async with engine.connect() as conn:
         res = await conn.execute(
             text("""SELECT id, name, category_id, category2_id, unit, sale_price, promo_price, promo_until, promo2_pct, promo2_until, cost_price, min_stock,
                            image, description, shelf_code, linked_product_id, linked_qty, google_category,
-                           gtin, brand, sku, ship_peso, ship_comp, ship_larg, ship_alt, ship_bloq, car_only, sem_frete_gratis, sob_encomenda, cost_estimado
+                           gtin, brand, sku, ship_peso, ship_comp, ship_larg, ship_alt, ship_bloq, car_only, sem_frete_gratis, sob_encomenda, cost_estimado,
+                           prazo_entrega, estoque_alvo
                     FROM products WHERE id = :id AND active = TRUE"""),
             {"id": product_id},
         )
@@ -327,6 +330,8 @@ async def update_product(
     car_only: str = Form(""),
     sem_frete_gratis: str = Form(""),
     sob_encomenda: str = Form(""),
+    prazo_entrega: str = Form(None),
+    estoque_alvo: str = Form(None),
     image: UploadFile = File(None),
     remove_image: str = Form(""),
     cost_confirmado: str = Form(""),
@@ -342,6 +347,13 @@ async def update_product(
             "ship_alt": _num(ship_alt), "ship_bloq": {"sim": True, "nao": False}.get(ship_bloq),
             "car_only": bool(car_only), "sem_frete_gratis": bool(sem_frete_gratis),
             "sob_encomenda": bool(sob_encomenda)}
+    pulmao_sql, pulmao_val = "", {}
+    if prazo_entrega is not None:
+        pulmao_sql += ", prazo_entrega=:prazo_entrega"
+        pulmao_val["prazo_entrega"] = int(prazo_entrega) if prazo_entrega.strip().isdigit() and int(prazo_entrega) > 0 else None
+    if estoque_alvo is not None:
+        pulmao_sql += ", estoque_alvo=:estoque_alvo"
+        pulmao_val["estoque_alvo"] = _parse_price(estoque_alvo) if estoque_alvo.strip() else None
     price     = _parse_price(sale_price)
     cost      = _parse_price(cost_price)
     image_b64 = await _process_image(image)
@@ -371,7 +383,8 @@ async def update_product(
             res = await conn.execute(
                 text("""SELECT id, name, category_id, category2_id, unit, sale_price, promo_price, promo_until, promo2_pct, promo2_until, cost_price, min_stock,
                                image, description, shelf_code, linked_product_id, linked_qty, google_category,
-                               gtin, brand, sku, ship_peso, ship_comp, ship_larg, ship_alt, ship_bloq, car_only, sem_frete_gratis, sob_encomenda, cost_estimado
+                               gtin, brand, sku, ship_peso, ship_comp, ship_larg, ship_alt, ship_bloq, car_only, sem_frete_gratis, sob_encomenda, cost_estimado,
+                               prazo_entrega, estoque_alvo
                         FROM products WHERE id = :id"""),
                 {"id": product_id}
             )
@@ -428,6 +441,7 @@ async def update_product(
                         ship_peso=:ship_peso, ship_comp=:ship_comp, ship_larg=:ship_larg,
                         ship_alt=:ship_alt, ship_bloq=:ship_bloq, car_only=:car_only, sem_frete_gratis=:sem_frete_gratis, sob_encomenda=:sob_encomenda
                         {", cost_estimado=FALSE" if custo_mudou else ""}
+                        {pulmao_sql}
                         {extra_sql}
                     WHERE id=:id"""),
             {"id": product_id, "name": name.strip(), "category_id": category_id,
@@ -439,7 +453,7 @@ async def update_product(
              "linked_product_id": linked_pid, "linked_qty": linked_qty_d,
              "google_category": google_category.strip() or None,
              "gtin": _clean_gtin(gtin), "brand": brand.strip() or None, "sku": sku.strip() or None,
-             **ship, **extra_val},
+             **ship, **pulmao_val, **extra_val},
         )
     return RedirectResponse(url=f"/products/{product_id}/edit?ok=1", status_code=303)
 
