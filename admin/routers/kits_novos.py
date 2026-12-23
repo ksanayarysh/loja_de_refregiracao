@@ -63,3 +63,47 @@ async def kits_novos_uma_vez():
             log.info("kits_novos: %s kits criados", criados)
     except Exception:
         log.exception("kits_novos falhou")
+
+
+# ── Kit lavadora (dez/2026): procura os produtos pelo nome (o atuador pode estar com o nome novo ou o antigo) ──
+MARCA_LAVADORA = "kit_lavadora_2026_12"
+KIT_LAVADORA = ("Kit Conserto Centrifugação Lavadora Brastemp Consul — Atuador de Freio + Acoplamento + Armador de Freio",
+                "Para máquina Brastemp ou Consul que não centrifuga: atuador de freio 127V, acoplamento de centrifugação (came) "
+                "e armador de freio — as peças que costumam ser trocadas juntas.",
+                [("atuador de freio", 1), ("acoplamento centrifuga", 1), ("armador de freio", 1)])
+
+
+async def kit_lavadora_uma_vez():
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, done_at TIMESTAMPTZ DEFAULT NOW())"))
+            if (await conn.execute(text("SELECT 1 FROM app_migrations WHERE name=:n"), {"n": MARCA_LAVADORA})).scalar():
+                return
+            if not (await conn.execute(text("SELECT to_regclass('public.kit_items')"))).scalar():
+                return  # tabelas de kit ainda não existem: tenta no próximo deploy
+            nome, descr, itens = KIT_LAVADORA
+            if (await conn.execute(text("SELECT 1 FROM kits WHERE LOWER(name) = LOWER(:n)"), {"n": nome})).scalar():
+                await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": MARCA_LAVADORA})
+                return
+            produtos = [(r[0], _sem_acento(r[1])) for r in (await conn.execute(text(
+                "SELECT id, name FROM products WHERE active ORDER BY id"))).all()]
+            achados = []
+            for palavra, q in itens:
+                cands = [(i, n) for i, n in produtos if n.startswith(palavra)] or [(i, n) for i, n in produtos if palavra in n]
+                cands.sort(key=lambda x: ("220" in x[1], "127" not in x[1]))   # 127V primeiro (loja não estoca só 220V)
+                pid = cands[0][0] if cands else None
+                if not pid:
+                    log.warning("kit lavadora: produto «%s» não encontrado, kit não criado", palavra)
+                    await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": MARCA_LAVADORA})
+                    return
+                achados.append((pid, q))
+            kid = (await conn.execute(text(
+                "INSERT INTO kits (name, discount_percent, fixed_price, active, show_on_site, car_only, description) "
+                "VALUES (:n, 0, NULL, TRUE, FALSE, FALSE, :d) RETURNING id"), {"n": nome, "d": descr})).scalar()
+            for pid, q in achados:
+                await conn.execute(text("INSERT INTO kit_items (kit_id, product_id, qty, is_gift) VALUES (:k, :p, :q, FALSE)"),
+                                   {"k": kid, "p": pid, "q": q})
+            await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": MARCA_LAVADORA})
+            log.info("kit lavadora criado: %s", kid)
+    except Exception:
+        log.exception("kit lavadora falhou")

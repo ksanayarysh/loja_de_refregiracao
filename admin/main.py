@@ -26,7 +26,7 @@ from routers.renomear_capacitores import renomear_capacitores_uma_vez
 from routers.renomear_sensores import renomear_sensores_uma_vez
 from routers.modelos_capacitores import modelos_capacitores_uma_vez
 from routers.descr_capacitores import descr_capacitores_uma_vez
-from routers.kits_novos import kits_novos_uma_vez
+from routers.kits_novos import kits_novos_uma_vez, kit_lavadora_uma_vez
 from routers.lavadora_seo import lavadora_seo_uma_vez
 from routers.reposicao import router as reposicao_router
 from routers.indicadores import router as indicadores_router
@@ -62,6 +62,7 @@ async def _startup():
     await descr_capacitores_uma_vez()
     await kits_novos_uma_vez()
     await lavadora_seo_uma_vez()
+    await kit_lavadora_uma_vez()
 
 app.include_router(clients_router)
 app.include_router(parceiros_router)

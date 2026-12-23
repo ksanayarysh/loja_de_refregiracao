@@ -153,6 +153,7 @@ _GRUPOS_KITS = [
     ("Manutenção e solda", ("manuten", "nitro", "combo", "solda")),
     ("Sensores e peças de geladeira", ("sensor", "degelo", "geladeira", "refrigerador")),
     ("Micro-ondas", ("micro-ondas", "microondas")),
+    ("Máquina de lavar", ("lavadora", "lavar", "centrifuga")),
 ]
 
 
