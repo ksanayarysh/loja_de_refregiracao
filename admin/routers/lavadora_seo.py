@@ -83,3 +83,40 @@ async def lavadora_seo_uma_vez():
             log.info("lavadora_seo: %s descrições com modelos juntos", n)
     except Exception:
         log.exception("lavadora_seo falhou")
+
+
+# ── Armador de freio (dez/2026): mesmo tratamento do atuador ──
+MARCA_ARMADOR = "lavadora_seo_armador_2026_12"
+ARMADOR_ANTIGO = "armador de freio"
+ARMADOR_NOVO = "Armador de Freio Lavadora Brastemp Consul W10809281 Compatível"
+ARMADOR_DESCR = """Armador de freio compatível com lavadoras Brastemp e Consul (código W10809281). Amortece o sistema de freio da máquina.
+
+Cesto não para quando abre a tampa, faz barulho ao centrifugar ou o freio não segura? Pode ser o armador de freio — costuma ser trocado junto com o atuador de freio e o acoplamento (came).
+
+Também procurado como: armador do freio, mola armador freio Brastemp, armador freio Consul.
+
+Não tem certeza se serve na sua máquina? Mande o modelo (etiqueta atrás da lavadora) no WhatsApp que confirmamos antes de você comprar."""
+
+
+async def armador_seo_uma_vez():
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, done_at TIMESTAMPTZ DEFAULT NOW())"))
+            if (await conn.execute(text("SELECT 1 FROM app_migrations WHERE name=:n"), {"n": MARCA_ARMADOR})).scalar():
+                return
+            await conn.execute(text("""CREATE TABLE IF NOT EXISTS product_slug_history (
+                slug TEXT PRIMARY KEY, product_id INT NOT NULL, seen_at TIMESTAMPTZ DEFAULT NOW())"""))
+            ar = (await conn.execute(text("SELECT id, name FROM products WHERE LOWER(TRIM(name)) = :n"),
+                                     {"n": ARMADOR_ANTIGO})).first()
+            if ar:
+                nomes = {slugify(r[0]) for r in (await conn.execute(text("SELECT name FROM products WHERE id <> :i"), {"i": ar[0]})).all()}
+                if slugify(ARMADOR_NOVO) not in nomes:
+                    await conn.execute(text("""INSERT INTO product_slug_history (slug, product_id) VALUES (:s, :i)
+                        ON CONFLICT (slug) DO UPDATE SET product_id = EXCLUDED.product_id, seen_at = NOW()"""),
+                        {"s": slugify(ar[1]), "i": ar[0]})
+                    await conn.execute(text("UPDATE products SET name = :n, description = :d WHERE id = :i"),
+                                       {"n": ARMADOR_NOVO, "d": ARMADOR_DESCR, "i": ar[0]})
+                    log.info("lavadora_seo: armador %s renomeado", ar[0])
+            await conn.execute(text("INSERT INTO app_migrations (name) VALUES (:n)"), {"n": MARCA_ARMADOR})
+    except Exception:
+        log.exception("armador_seo falhou")
