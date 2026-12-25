@@ -623,13 +623,16 @@ async def _receber(conn, item_id: int, qty=None, cost=None) -> str:
 
 @router.post("/shopping-list/remover")
 async def shopping_list_remover(request: Request, _=Depends(basic_auth)):
-    """Tira da lista «a pedir» todos os itens marcados."""
+    """Tira da lista os itens marcados: «a pedir» ou, com aba=pedidos, um pedido inteiro (não mexe no estoque)."""
     form = await request.form()
     ids = [int(x) for x in form.getlist("item_id") if str(x).isdigit()]
+    aba = "pedidos" if form.get("aba") == "pedidos" else "pedir"
+    status = "pedido" if aba == "pedidos" else "pedir"
     if ids:
         async with engine.begin() as conn:
-            await conn.execute(text("DELETE FROM shopping_list WHERE status='pedir' AND id = ANY(:ids)"), {"ids": ids})
-    return RedirectResponse(f"/shopping-list?msg={len(ids)} item(s) tirado(s) da lista", status_code=303)
+            await conn.execute(text("DELETE FROM shopping_list WHERE status=:st AND id = ANY(:ids)"),
+                               {"st": status, "ids": ids})
+    return RedirectResponse(f"/shopping-list?aba={aba}&msg={len(ids)} item(s) excluído(s)", status_code=303)
 
 
 @router.post("/shopping-list/{item_id}/receber")
@@ -666,12 +669,13 @@ async def shopping_list_toggle(item_id: int, _=Depends(basic_auth)):
 
 
 @router.post("/shopping-list/{item_id}/delete")
-async def shopping_list_delete(request: Request, item_id: int, _=Depends(basic_auth)):
+async def shopping_list_delete(request: Request, item_id: int, aba: str = "pedir", _=Depends(basic_auth)):
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM shopping_list WHERE id=:id AND status <> 'recebido'"), {"id": item_id})
     if _quer_json(request):
         return JSONResponse({"ok": True})
-    return RedirectResponse("/shopping-list?msg=Removido", status_code=303)
+    aba = "pedidos" if aba == "pedidos" else "pedir"
+    return RedirectResponse(f"/shopping-list?aba={aba}&msg=Removido", status_code=303)
 
 
 @router.post("/shopping-list/{item_id}/edit")

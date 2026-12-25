@@ -147,18 +147,27 @@
           <button class="mini" style="background:#16a34a;color:#fff;border-color:#16a34a;" type="submit">✅ Chegou</button>
         </form>
         <form method="post" action="/shopping-list/{{ i.id }}/voltar" style="display:inline;" onsubmit="return confirm('Cancelar este pedido? Volta para «a pedir».')">
-          <button class="mini" type="submit" title="Pedido cancelado">↩</button></form>
+          <button class="mini" type="submit" title="Pedido cancelado: volta para «a pedir»">↩</button></form>
+        <form method="post" action="/shopping-list/{{ i.id }}/delete?aba=pedidos" style="display:inline;" onsubmit="return confirm('Excluir este item do pedido? (não mexe no estoque)')">
+          <button class="mini" type="submit" title="Excluir do pedido" style="color:#dc2626;border-color:#fca5a5;">🗑</button></form>
       </td>
     </tr>
     {% endfor %}
   </table>
+  <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;">
+  <form method="post" action="/shopping-list/remover" onsubmit="return confirm('Excluir o pedido inteiro de {{ forn }} ({{ itens|length }} item(s))? Não mexe no estoque.')">
+    <input type="hidden" name="aba" value="pedidos">
+    {% for i in itens %}<input type="hidden" name="item_id" value="{{ i.id }}">{% endfor %}
+    <button class="btn light" type="submit" style="color:#dc2626;border-color:#fca5a5;">🗑 Excluir pedido</button>
+  </form>
   {% if itens|length > 1 %}
-  <form method="post" action="/shopping-list/receber-todos" style="margin-top:10px;text-align:right;"
+  <form method="post" action="/shopping-list/receber-todos" style="margin:0;text-align:right;"
         onsubmit="return confirm('Chegou tudo deste pedido? Entra no estoque com as quantidades e custos do pedido.')">
     {% for i in itens %}<input type="hidden" name="item_id" value="{{ i.id }}">{% endfor %}
     <button class="btn green" type="submit">✅ Chegou tudo ({{ itens|length }})</button>
   </form>
   {% endif %}
+  </div>
 </div>
 {% else %}
 <div class="card"><div class="empty">Nenhum pedido a caminho.</div></div>
