@@ -11,7 +11,10 @@
     td{padding:8px;border-bottom:1px solid #f3f4f6;font-size:.88rem;vertical-align:middle;}
     td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
     .buy{font-weight:800;color:#b91c1c;white-space:nowrap;}
-    .prod-link{color:#111;font-weight:700;text-decoration:none;}
+    .prod-link{color:#111;font-weight:700;text-decoration:underline dotted #9ca3af;text-underline-offset:3px;}
+    .prod-link:hover{color:#1d4ed8;}
+    a.dica{display:block;text-decoration:none;}
+    a.dica:hover{text-decoration:underline;}
     .mini{display:inline-block;padding:3px 8px;border-radius:6px;border:1px solid #ccc;background:#fff;color:#111;font-size:.75rem;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;}
     .mini:hover{background:bisque;}
     .mini.red{border-color:#fecaca;color:#b91c1c;}
@@ -85,7 +88,7 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
   <tr><th>Produto</th><th class="n">Tem</th><th class="n">Parado (custo)</th><th class="n">Última venda</th><th>Sugestão</th><th></th></tr>
   {% for i in enc['itens'] %}
   <tr>
-    <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<div class="dica">{{ i.dicas|join(' · ') }}</div>{% endif %}</td>
+    <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<a class="dica" href="/products/{{ i.id }}/edit{{ '#description' if 'descri' in (i.dicas|join(' ')) else '' }}" title="Abrir o cadastro para corrigir">✏️ {{ i.dicas|join(' · ') }}</a>{% endif %}</td>
     <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td>
     <td class="n">{{ brl(i.valor) }}</td>
     <td class="n">{{ i.ultima.strftime('%d/%m/%y') if i.ultima else 'nunca' }}</td>
@@ -99,7 +102,7 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
 {% if enc.placas %}
 <h2 style="margin-top:18px;">Placas paradas (manter: procura existe, são muitos modelos)</h2>
 <p class="hint">Divulgar os modelos compatíveis no site/Instagram em vez de baixar preço.</p>
-<table>{% for i in enc.placas %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<div class="dica">{{ i.dicas|join(' · ') }}</div>{% endif %}</td>
+<table>{% for i in enc.placas %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<a class="dica" href="/products/{{ i.id }}/edit{{ '#description' if 'descri' in (i.dicas|join(' ')) else '' }}" title="Abrir o cadastro para corrigir">✏️ {{ i.dicas|join(' · ') }}</a>{% endif %}</td>
 <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor) }}</td></tr>{% endfor %}</table>
 {% endif %}
 </div>
