@@ -799,6 +799,7 @@ async function hfCalc() {
       return;
     }
     box.innerHTML = `<div class="hf-local">📍 ${lugar} · ${d.distance_km.toFixed(1).replace('.', ',')} km</div>` +
+      (d.aviso_domingo ? `<div class="hf-note">🕗 ${esc(d.aviso_domingo)}</div>` : '') +
       d.options.map(o => `<div class="hf-opt"><span>${esc(o.label)}${d.options.length > 1 && o.price === Math.min(...d.options.map(x => x.price)) ? ' <span class="mais-barato">mais barato</span>' : ''}<div class="hf-sub">${esc(o.hint)}</div></span><b>${brl(o.price)}</b></div>`).join('') +
       `<div class="hf-opt"><span>Retirada na loja<div class="hf-sub">Av. Brasil, 6818</div></span><b style="color:#7ee2a8;">Grátis</b></div>
        <div class="hf-note">Via Lalamove. Valores estimados, confirmados no pagamento.</div>`;

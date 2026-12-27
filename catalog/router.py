@@ -43,6 +43,21 @@ def so_correios_hoje() -> bool:
     minutos = agora.hour * 60 + agora.minute
     return not (8 * 60 + 30 <= minutos < 17 * 60 + 30)
 
+
+def aviso_entrega() -> str:
+    """Texto para o cliente quando só há Correios: diz quando motoboy/Lalamove voltam."""
+    agora = datetime.now(BRT)
+    minutos = agora.hour * 60 + agora.minute
+    if agora.weekday() == 6:
+        volta = "na segunda-feira, a partir das 8h30"
+    elif minutos < 8 * 60 + 30:
+        volta = "hoje, a partir das 8h30"
+    elif agora.weekday() == 5:
+        volta = "na segunda-feira, a partir das 8h30"
+    else:
+        volta = "amanhã, a partir das 8h30"
+    return f"Agora só enviamos pelos Correios/transportadora. Motoboy e Lalamove voltam {volta}."
+
 # ── Jinja2 фильтр для ресайза изображений ─────────────────────────────────────
 ADMIN_URL = os.environ.get("ADMIN_URL", "").rstrip("/")
 
@@ -2793,12 +2808,12 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
                 so = [o for o in pub["options"] if str(o.get("service", "")).startswith("ME-")]
                 if so:
                     pub["options"] = so
-                    pub["aviso_domingo"] = AVISO_DOMINGO
+                    pub["aviso_domingo"] = aviso_entrega()
                     resp = JSONResponse(pub, headers={"Cache-Control": "no-store"})
                     data = dict(data, options=[o for o in data.get("options", [])
                                                if str(o.get("service", "")).startswith("ME-")])
                 else:
-                    return JSONResponse({"error": AVISO_DOMINGO + " Para este pedido não há envio pelos Correios — "
+                    return JSONResponse({"error": aviso_entrega() + " Para este pedido não há envio pelos Correios — "
                                                   "escolha retirar na loja ou fale conosco no WhatsApp."},
                                         status_code=400)
         except Exception:
