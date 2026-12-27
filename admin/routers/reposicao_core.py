@@ -26,6 +26,8 @@ DIAS_MIUDAS = 120
 # peça (un) que vendeu pelo menos 1 vez no último ano: manter 2 na prateleira — sobrou 1, já entra para comprar
 DIAS_VENDEU = 365
 ALVO_VENDEU = 2.0
+# não entram em "Excesso" (estoque grande é normal): botijas/cilindros de gás, tubos e isolamento esponjoso
+SEM_EXCESSO = re.compile(r"botija|^(?!\s*v[aá]lvula).*cilindro|bal[aã]o|\(por kg\)|^\s*tubo|esponjos", re.I)
 NAO_PECA = re.compile(r"\bg[aá]s|ferrament", re.I)   # gás e ferramentas ficam fora dessa regra (só peças)
 
 
@@ -233,6 +235,8 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
                 item["comprar_txt"] = f"{n} botija{'s' if n > 1 else ''} ({r['nome_botija']})"
                 item["lista_id"], item["comprar_qtd"] = r["botija_id"], str(n)
         mapa[r["id"]] = item
+        if zona == "excesso" and SEM_EXCESSO.search(r["name"] or ""):
+            zona = item["zona"] = "verde"
         {"vermelho": vermelho, "amarelo": amarelo, "verde": verde, "excesso": excesso}[zona].append(item)
     vermelho.sort(key=lambda x: x["pct"])
     amarelo.sort(key=lambda x: x["pct"])
