@@ -23,6 +23,10 @@ DIAS_ENCALHE = 120
 MIUDAS = re.compile(r"capacitor|\brel[eé]\b|protetor t[eé]rmico|sensor|termostato|fus[ií]vel|bimetal|"
                     r"bot[aã]o|timer|termistor|chave seletora", re.I)
 DIAS_MIUDAS = 120
+# peça (un) que vendeu pelo menos 1 vez no último ano: manter 2 na prateleira — sobrou 1, já entra para comprar
+DIAS_VENDEU = 365
+ALVO_VENDEU = 2.0
+NAO_PECA = re.compile(r"\bg[aá]s|ferrament", re.I)   # gás e ferramentas ficam fora dessa regra (só peças)
 
 
 def estacao(mes: int) -> str:
@@ -119,6 +123,10 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
             SELECT product_id, SUM(qty) FROM sales_rel WHERE sold_at >= :ini GROUP BY 1"""),
             {"ini": hoje - timedelta(days=DIAS_MIUDAS - 1)})).all()}
 
+    vendidos_ano = {pid: float(q or 0) for pid, q in (await conn.execute(text("""
+            SELECT product_id, SUM(qty) FROM sales_rel WHERE sold_at >= :ini GROUP BY 1"""),
+            {"ini": hoje - timedelta(days=DIAS_VENDEU - 1)})).all()}
+
     guardado = {r["product_id"]: dict(r) for r in (await conn.execute(text("SELECT * FROM pulmao"))).mappings().all()}
     historico = {}
     for pid, dia, zona_dia in (await conn.execute(text(
@@ -155,6 +163,10 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
         elif _eh_un(r["unit"]) and MIUDAS.search(r["name"] or "") and vendidos_120.get(r["id"], 0) > 0:
             alvo, manual = alvo_miuda(vendidos_120[r["id"]], hoje.month), False
             miuda = estacao(hoje.month)
+        elif (_eh_un(r["unit"]) and vendidos_ano.get(r["id"], 0) > 0
+              and not NAO_PECA.search(r["categoria"] or "")):
+            alvo, manual = ALVO_VENDEU, False
+            miuda = "vendeu no último ano"
         else:
             continue  # sem venda repetida: fica fora do pulmão (novidade, sob encomenda ou parado)
         if alvo <= 0:
