@@ -31,12 +31,17 @@ def _client_ip(request) -> str:
 router = APIRouter()
 
 BRT = ZoneInfo("America/Sao_Paulo")
-AVISO_DOMINGO = "Aos domingos enviamos só pelos Correios/transportadora (motoboy e Lalamove voltam na segunda)."
+AVISO_DOMINGO = ("Fora do horário da loja (seg. a sáb., 8h30–17h30) e aos domingos enviamos só pelos "
+                 "Correios/transportadora — motoboy e Lalamove só dentro do horário.")
 
 
 def so_correios_hoje() -> bool:
-    """Domingo (horário de Brasília): no site só Correios/transportadora, sem motoboy/Lalamove/Uber."""
-    return datetime.now(BRT).weekday() == 6
+    """Domingo inteiro ou fora de 8h30–17h30 (Brasília): no site só Correios/transportadora, sem motoboy/Lalamove/Uber."""
+    agora = datetime.now(BRT)
+    if agora.weekday() == 6:
+        return True
+    minutos = agora.hour * 60 + agora.minute
+    return not (8 * 60 + 30 <= minutos < 17 * 60 + 30)
 
 # ── Jinja2 фильтр для ресайза изображений ─────────────────────────────────────
 ADMIN_URL = os.environ.get("ADMIN_URL", "").rstrip("/")
@@ -2780,7 +2785,7 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
         p = int(pid) if pid.isdigit() else None
         asyncio.create_task(_frete_log(request, cep_d, resp.status_code, data,
                                        src[:20], v, p, prod[:160], vd[:80]))
-    # domingo: a loja não chama motoboy/Lalamove/Uber — no site só aparece Correios/transportadora
+    # domingo e fora de 8h30–17h30: a loja não chama motoboy/Lalamove/Uber — no site só Correios/transportadora
     if resp.status_code == 200 and so_correios_hoje():
         try:
             pub = _json.loads(resp.body)
