@@ -101,8 +101,45 @@
 
       {% if order.delivery_type == 'correios' %}
         <div class="so-done" style="background:#eff6ff;color:#1e3a8a;border-color:#bfdbfe;">📮 Envio por transportadora: {{ order.service_label }}</div>
-        <p class="so-muted" style="margin:6px 0 10px;">1) Emitir NF-e (outro estado: CFOP 6102) · 2) Gerar a etiqueta no Melhor Envio com este endereço e CPF · 3) Postar e mandar o rastreio ao cliente.</p>
-        <p style="margin-bottom:10px;"><a class="btn-secondary" href="https://melhorenvio.com.br/painel" target="_blank" rel="noopener">Abrir Melhor Envio</a></p>
+        {% if me_falta %}
+          <p class="so-muted" style="margin:6px 0 10px;">⚠️ Etiqueta automática desligada — faltam variáveis na admin (Railway): {{ me_falta }}</p>
+        {% elif not order.me_id %}
+          <form method="post" action="/site-orders/{{ order.id }}/me-criar"
+                onsubmit="return confirm('Criar o envio no Melhor Envio? (ainda não cobra nada)');">
+            <button class="btn-primary" type="submit">📦 Criar envio no Melhor Envio</button>
+          </form>
+          <p class="so-muted" style="margin-bottom:10px;">Vai como pessoa física, com declaração de conteúdo. Cliente pagou de frete: R$ {{ '%.2f'|format(order.frete) }}.</p>
+        {% elif order.me_status == 'carrinho' %}
+          <div class="so-done" style="background:#fffbeb;color:#92400e;border-color:#fde68a;">
+            🛒 Envio no carrinho do Melhor Envio: <b>R$ {{ '%.2f'|format(order.me_price or 0) }}</b>
+            (cliente pagou R$ {{ '%.2f'|format(order.frete) }})
+            {% if me_saldo is not none %}<br>Saldo da carteira: R$ {{ '%.2f'|format(me_saldo) }}{% if me_saldo < (order.me_price or 0) %} — ⚠️ <b>saldo insuficiente</b>, coloque crédito no painel{% endif %}{% endif %}
+          </div>
+          <form method="post" action="/site-orders/{{ order.id }}/me-pagar"
+                onsubmit="return confirm('Pagar R$ {{ '%.2f'|format(order.me_price or 0) }} do saldo do Melhor Envio e gerar a etiqueta?');">
+            <button class="btn-green" type="submit">💳 Pagar R$ {{ '%.2f'|format(order.me_price or 0) }} e gerar etiqueta</button>
+          </form>
+          <form method="post" action="/site-orders/{{ order.id }}/me-remover"
+                onsubmit="return confirm('Tirar este envio do carrinho do Melhor Envio?');">
+            <button class="btn-secondary" type="submit" style="width:100%;margin-top:6px;">↩︎ Remover do carrinho</button>
+          </form>
+        {% else %}
+          <div class="so-done">✓ Etiqueta {{ 'gerada' if order.me_status == 'gerado' else 'paga' }} · R$ {{ '%.2f'|format(order.me_price or 0) }}</div>
+          {% if order.me_label_url %}
+            <p style="margin-bottom:8px;"><a class="btn-primary" href="{{ order.me_label_url }}" target="_blank" rel="noopener">🖨️ Imprimir etiqueta</a></p>
+          {% else %}
+            <form method="post" action="/site-orders/{{ order.id }}/me-gerar"><button class="btn-primary" type="submit">🏷️ Gerar etiqueta</button></form>
+          {% endif %}
+          {% if order.me_tracking %}
+            <p class="so-muted">Rastreio: <b>{{ order.me_tracking }}</b></p>
+            <p style="margin-bottom:8px;"><a class="btn-green" target="_blank" rel="noopener"
+               href="https://wa.me/{{ order.wa_phone }}?text={{ ('Olá! Seu pedido #' ~ order.num ~ ' da MTF Refrigeração foi postado. Código de rastreio: ' ~ order.me_tracking ~ (' — acompanhe: ' ~ order.me_tracking_link if order.me_tracking_link else ''))|urlencode }}">💬 Mandar rastreio no WhatsApp</a></p>
+          {% endif %}
+          <form method="post" action="/site-orders/{{ order.id }}/me-rastreio">
+            <button class="btn-secondary" type="submit" style="width:100%;">🔄 Buscar código de rastreio</button>
+          </form>
+        {% endif %}
+        <p style="margin:8px 0 10px;"><a class="btn-secondary" href="https://melhorenvio.com.br/painel" target="_blank" rel="noopener">Abrir painel do Melhor Envio</a></p>
       {% endif %}
       {% if order.delivery_type == 'lalamove' %}
         {% if order.lalamove_order_id %}

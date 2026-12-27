@@ -75,3 +75,12 @@ def basic_auth(request: Request):
             headers={"WWW-Authenticate": "Basic"},
         )
     return True
+
+
+def so_balcao(p) -> bool:
+    """Igual ao catálogo: gás no varejo (kg) e botijas não vão pelo site/transportadora."""
+    if p is None:
+        return False
+    get = p.get if isinstance(p, dict) else (lambda k, d=None: getattr(p, k, d))
+    return (str(get("unit") or "").strip().lower() == "kg"
+            or "botija" in str(get("name") or "").lower())

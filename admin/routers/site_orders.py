@@ -107,6 +107,10 @@ async def _ensure_admin_cols():
         await conn.execute(text("ALTER TABLE site_orders ADD COLUMN IF NOT EXISTS lalamove_link TEXT"))
         await conn.execute(text("ALTER TABLE site_orders ADD COLUMN IF NOT EXISTS lalamove_status VARCHAR(30)"))
         await conn.execute(text("ALTER TABLE site_orders ADD COLUMN IF NOT EXISTS lalamove_checked_at TIMESTAMPTZ"))
+        # etiqueta do Melhor Envio (envio por transportadora)
+        for col in ("me_id VARCHAR(60)", "me_price NUMERIC(10,2)", "me_status VARCHAR(20)",
+                    "me_label_url TEXT", "me_tracking VARCHAR(60)", "me_tracking_link TEXT"):
+            await conn.execute(text(f"ALTER TABLE site_orders ADD COLUMN IF NOT EXISTS {col}"))
     _cols_ready = True
     _ensure_poller()
     return True
@@ -126,7 +130,8 @@ def _prep(o) -> dict:
     o["wa_phone"] = phone if phone.startswith("55") else "55" + phone
     # só exclui pedido sem venda registrada e sem entregador chamado (senão: cancelar primeiro)
     o["num"] = int(o["id"]) + PEDIDO_OFFSET
-    o["can_delete"] = not o.get("sale_registered") and not o.get("lalamove_order_id")
+    o["can_delete"] = (not o.get("sale_registered") and not o.get("lalamove_order_id")
+                       and o.get("me_status") not in ("pago", "gerado"))
     o["can_cancel"] = o.get("fulfillment") != "cancelado" and o.get("status") in ("pending", "paid")
     ls = o.get("lalamove_status") or ""
     o["lalamove_status_label"] = LALA_STATUS.get(ls, ls)
@@ -182,9 +187,14 @@ async def site_order_detail(request: Request, order_id: int, _=Depends(basic_aut
         row = (await conn.execute(text("SELECT * FROM site_orders WHERE id = :id"), {"id": order_id})).mappings().first()
     if not row:
         return HTMLResponse("Pedido não encontrado", status_code=404)
+    order = _prep(row)
+    me_saldo = None
+    if order.get("delivery_type") == "correios" and order.get("me_status") == "carrinho":
+        me_saldo = await _me().saldo()       # mostra o saldo da carteira antes de pagar
     return templates.TemplateResponse("site_orders.html", {
         "request": request, "active_page": "site_orders", "orders": [], "filtro": "",
-        "order": _prep(row), "fulfillment": FULFILLMENT,
+        "order": order, "fulfillment": FULFILLMENT, "me_saldo": me_saldo,
+        "me_falta": _me().configurado() if order.get("delivery_type") == "correios" else "",
         "ok": request.query_params.get("ok"), "err": request.query_params.get("err"),
     })
 
@@ -595,3 +605,113 @@ async def site_order_delete(order_id: int, _=Depends(basic_auth)):
             return _go(order_id, err="Este pedido tem venda registrada ou entregador chamado. Cancele o pedido primeiro.")
         await conn.execute(text("DELETE FROM site_orders WHERE id = :id"), {"id": order_id})
     return RedirectResponse("/site-orders?filtro=todos", status_code=303)
+
+
+# ── MELHOR ENVIO: etiqueta ─────────────────────────────────────────────────────
+# me_status: carrinho (criado, não pago) -> pago -> gerado (etiqueta pronta)
+def _me():
+    try:
+        from routers import melhor_envio as m
+    except ImportError:
+        import melhor_envio as m
+    return m
+
+
+async def _order(order_id: int):
+    await _ensure_admin_cols()
+    async with engine.connect() as conn:
+        r = (await conn.execute(text("SELECT * FROM site_orders WHERE id = :id"), {"id": order_id})).mappings().first()
+    return _prep(r) if r else None
+
+
+async def _me_set(order_id: int, **cols):
+    sets = ", ".join(f"{k} = :{k}" for k in cols)
+    async with engine.begin() as conn:
+        await conn.execute(text(f"UPDATE site_orders SET {sets} WHERE id = :id"), dict(cols, id=order_id))
+
+
+@router.post("/site-orders/{order_id}/me-criar")
+async def site_order_me_criar(order_id: int, _=Depends(basic_auth)):
+    o = await _order(order_id)
+    if not o or o["status"] != "paid" or o.get("delivery_type") != "correios":
+        return _go(order_id, err="Só para pedido pago com envio por transportadora")
+    if o.get("me_id"):
+        return _go(order_id, err="O envio já foi criado no Melhor Envio")
+    m = _me()
+    try:
+        r = await m.criar_envio(o)
+    except m.MEError as e:
+        return _go(order_id, err=f"Melhor Envio: {e}")
+    except Exception:
+        log.exception("melhor envio: criar envio %s", order_id)
+        return _go(order_id, err="Melhor Envio fora do ar. Tente de novo.")
+    await _me_set(order_id, me_id=str(r["id"]), me_price=r["price"], me_status="carrinho")
+    return _go(order_id, ok=f"Envio criado no Melhor Envio: R$ {r['price']:.2f}. Agora confira e pague.")
+
+
+@router.post("/site-orders/{order_id}/me-pagar")
+async def site_order_me_pagar(order_id: int, _=Depends(basic_auth)):
+    o = await _order(order_id)
+    if not o or not o.get("me_id") or o.get("me_status") != "carrinho":
+        return _go(order_id, err="Nada para pagar")
+    m = _me()
+    try:
+        await m.pagar(o["me_id"])
+    except m.MEError as e:
+        return _go(order_id, err=f"Melhor Envio (pagamento): {e}")
+    except Exception:
+        log.exception("melhor envio: pagar %s", order_id)
+        return _go(order_id, err="Melhor Envio fora do ar. Confira no painel se foi pago antes de tentar de novo.")
+    await _me_set(order_id, me_status="pago")
+    try:
+        url = await m.gerar_e_imprimir(o["me_id"])
+        await _me_set(order_id, me_status="gerado", me_label_url=url or None)
+    except Exception as e:
+        log.warning("melhor envio: gerar %s: %s", order_id, e)
+        return _go(order_id, err=f"Pago, mas a etiqueta ainda não saiu ({e}). Clique em “Gerar etiqueta” daqui a pouco.")
+    return _go(order_id, ok="Etiqueta paga e gerada ✓")
+
+
+@router.post("/site-orders/{order_id}/me-gerar")
+async def site_order_me_gerar(order_id: int, _=Depends(basic_auth)):
+    o = await _order(order_id)
+    if not o or o.get("me_status") not in ("pago", "gerado"):
+        return _go(order_id, err="Pague o envio primeiro")
+    m = _me()
+    try:
+        url = await m.gerar_e_imprimir(o["me_id"])
+    except Exception as e:
+        return _go(order_id, err=f"Melhor Envio: {e}")
+    await _me_set(order_id, me_status="gerado", me_label_url=url or None)
+    return _go(order_id, ok="Etiqueta gerada ✓")
+
+
+@router.post("/site-orders/{order_id}/me-rastreio")
+async def site_order_me_rastreio(order_id: int, _=Depends(basic_auth)):
+    o = await _order(order_id)
+    if not o or not o.get("me_id"):
+        return _go(order_id, err="Sem envio no Melhor Envio")
+    m = _me()
+    try:
+        r = await m.rastreio(o["me_id"])
+    except Exception as e:
+        return _go(order_id, err=f"Melhor Envio: {e}")
+    if not r["codigo"]:
+        return _go(order_id, err="Ainda sem código de rastreio (sai depois da postagem)")
+    await _me_set(order_id, me_tracking=r["codigo"][:60], me_tracking_link=r["link"] or None)
+    return _go(order_id, ok=f"Rastreio: {r['codigo']}")
+
+
+@router.post("/site-orders/{order_id}/me-remover")
+async def site_order_me_remover(order_id: int, _=Depends(basic_auth)):
+    """Tira do carrinho do Melhor Envio (só antes de pagar) — para refazer com outros dados."""
+    o = await _order(order_id)
+    if not o or o.get("me_status") != "carrinho":
+        return _go(order_id, err="Só dá para remover antes de pagar (depois: cancelar no painel do Melhor Envio)")
+    m = _me()
+    try:
+        await m.remover_do_carrinho(o["me_id"])
+    except Exception as e:
+        log.warning("melhor envio: remover %s: %s", order_id, e)
+    await _me_set(order_id, me_id=None, me_price=None, me_status=None)
+    return _go(order_id, ok="Envio removido do carrinho do Melhor Envio")
