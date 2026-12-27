@@ -13,6 +13,8 @@
     .buy{font-weight:800;color:#b91c1c;white-space:nowrap;}
     .prod-link{color:#111;font-weight:700;text-decoration:underline dotted #9ca3af;text-underline-offset:3px;}
     .prod-link:hover{color:#1d4ed8;}
+    tr.cat-row td{background:#eef2f7;font-weight:800;color:#1f2a44;font-size:.85rem;padding-top:9px;}
+    tr.cat-row td span{font-weight:500;color:#6b7280;}
     a.dica{display:block;text-decoration:none;}
     a.dica:hover{text-decoration:underline;}
     .mini{display:inline-block;padding:3px 8px;border-radius:6px;border:1px solid #ccc;background:#fff;color:#111;font-size:.75rem;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;}
@@ -43,7 +45,9 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
 {% if lista %}
 <table>
   <tr><th>Produto</th><th class="n">Tem / alvo</th><th class="n">Já vem</th><th>Comprar</th><th></th></tr>
-  {% for i in lista %}
+  {% for cat, itens in lista|groupby('categoria') %}
+  <tr class="cat-row"><td colspan="5">{{ cat }} <span>· {{ itens|length }}</span></td></tr>
+  {% for i in itens %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>
       <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}{% if i.miuda %} · 🔩 peça miúda ({{ i.miuda }}){% endif %}{% if i.ajuste %} · alvo {{ i.ajuste }} em {{ i.ajustado_em.strftime('%d/%m') }}{% endif %}</div></td>
@@ -56,6 +60,7 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
       <form class="inl" method="post" action="/reports/reposicao/ignorar/{{ i.id }}" onsubmit="return confirm('Não repor este produto? (some desta lista)')">
       <button class="mini" type="submit" title="Sob encomenda / não estocar">não repor</button></form></td>
   </tr>
+  {% endfor %}
   {% endfor %}
 </table>
 {% else %}<p class="hint">{{ vazio }}</p>{% endif %}
@@ -77,8 +82,10 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
 {% endif %}
 <div class="card" id="excesso"><h2>⚪ Excesso</h2><p class="hint">Mais que o dobro do alvo: dinheiro parado além do necessário. Não comprar até baixar.</p>
 {% if rep.excesso %}<table><tr><th>Produto</th><th class="n">Tem / alvo</th><th class="n">Excesso (custo)</th></tr>
-{% for i in rep.excesso %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td>
-<td class="n">{{ i.estoque_txt }} / {{ i.alvo_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor_excesso) }}</td></tr>{% endfor %}</table>
+{% for cat, itens in rep.excesso|groupby('categoria') %}
+<tr class="cat-row"><td colspan="2">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor_excesso')) }}</td></tr>
+{% for i in itens|sort(attribute='valor_excesso', reverse=True) %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td>
+<td class="n">{{ i.estoque_txt }} / {{ i.alvo_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor_excesso) }}</td></tr>{% endfor %}{% endfor %}</table>
 {% else %}<p class="hint">Nada em excesso.</p>{% endif %}</div>
 
 <div class="card" id="parados"><h2>🧊 Parados há {{ enc.dias }}+ dias — {{ brl(enc.total) }} em estoque (pelo custo)</h2>
@@ -86,7 +93,9 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
 {% if enc['itens'] %}
 <table>
   <tr><th>Produto</th><th class="n">Tem</th><th class="n">Parado (custo)</th><th class="n">Última venda</th><th>Sugestão</th><th></th></tr>
-  {% for i in enc['itens'] %}
+  {% for cat, itens in enc['itens']|groupby('categoria') %}
+  <tr class="cat-row"><td colspan="2">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor')) }}</td><td colspan="3"></td></tr>
+  {% for i in itens|sort(attribute='valor', reverse=True) %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<a class="dica" href="/products/{{ i.id }}/edit{{ '#description' if 'descri' in (i.dicas|join(' ')) else '' }}" title="Abrir o cadastro para corrigir">✏️ {{ i.dicas|join(' · ') }}</a>{% endif %}</td>
     <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td>
@@ -96,6 +105,7 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
     <td>{% if i.pct %}<form class="inl" method="post" action="/reports/reposicao/promo/{{ i.id }}?pct={{ i.pct }}" onsubmit="return confirm('Aplicar promoção de {{ i.pct }}% por 30 dias?')">
       <button class="mini red" type="submit">−{{ i.pct }}% 30 dias</button></form>{% endif %}</td>
   </tr>
+  {% endfor %}
   {% endfor %}
 </table>
 {% else %}<p class="hint">Nada parado.</p>{% endif %}

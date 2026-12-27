@@ -96,6 +96,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
                        FROM products b LEFT JOIN est e ON e.product_id = b.id LEFT JOIN lista l ON l.product_id = b.id
                       WHERE b.linked_product_id IS NOT NULL AND b.active GROUP BY b.linked_product_id)
         SELECT p.id, p.name, COALESCE(p.unit, 'un') AS unit, COALESCE(p.min_stock, 0) AS min_stock,
+               COALESCE(NULLIF(TRIM(cat.name), ''), 'Sem categoria') AS categoria,
                p.prazo_entrega, p.estoque_alvo, COALESCE(p.cost_price, 0) AS custo,
                COALESCE(e.q, 0) AS estoque, COALESCE(l.pedido, 0) AS pedido, COALESCE(l.pedir, 0) AS pedir,
                COALESCE(bot.kg, 0) AS kg_botijas, COALESCE(bot.kg_vindo, 0) AS kg_vindo,
@@ -104,6 +105,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
           LEFT JOIN est e ON e.product_id = p.id
           LEFT JOIN lista l ON l.product_id = p.id
           LEFT JOIN bot ON bot.pid = p.id
+          LEFT JOIN categories cat ON cat.id = p.category_id
          WHERE p.active AND NOT COALESCE(p.sob_encomenda, FALSE) AND p.linked_product_id IS NULL
            AND p.id NOT IN (SELECT product_id FROM reposicao_ignorar)
     """))).mappings().all()
@@ -201,6 +203,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
         falta = max(alvo - prateleira - vindo, 0.0)
         item = {
             "id": r["id"], "name": r["name"], "unit": r["unit"], "zona": zona, "pct": pct,
+            "categoria": r["categoria"],
             "alvo": alvo, "alvo_txt": _fmt_q(alvo, r["unit"]), "manual": manual, "prazo": prazo,
             "estoque": prateleira, "estoque_txt": _fmt_q(max(prateleira, 0), r["unit"]),
             "vindo": vindo, "vindo_txt": _fmt_q(vindo, r["unit"]) if vindo > 0 else "",
@@ -233,7 +236,7 @@ async def calcular_encalhados(conn, dias: int = DIAS_ENCALHE) -> dict:
         WITH est AS (SELECT product_id, SUM(qty) AS q, MIN(moved_at) FILTER (WHERE qty > 0) AS desde
                        FROM stock_movements GROUP BY product_id),
              v AS (SELECT product_id, MAX(sold_at) AS ultima FROM sales_rel WHERE qty > 0 GROUP BY product_id)
-        SELECT p.id, p.name, COALESCE(p.unit, 'un') AS unit, COALESCE(c.name, '') AS categoria,
+        SELECT p.id, p.name, COALESCE(p.unit, 'un') AS unit, COALESCE(NULLIF(TRIM(c.name), ''), 'Sem categoria') AS categoria,
                e.q AS estoque, COALESCE(p.cost_price, 0) AS custo, COALESCE(p.sale_price, 0) AS preco,
                p.promo_price, p.promo_until, v.ultima, e.desde,
                (p.image IS NULL OR p.image = '') AS sem_foto, LENGTH(COALESCE(p.description, '')) AS descr
