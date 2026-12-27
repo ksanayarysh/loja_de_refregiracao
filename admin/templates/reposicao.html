@@ -32,7 +32,7 @@
 {% block content %}
 <h1>🛒 Reposição e parados</h1>
 <p class="subtitle">Método do pulmão (Goldratt): cada produto que vende tem um <b>estoque alvo</b> = a maior venda já vista dentro do prazo de entrega
-(últimos 90 dias) + 20% de segurança. Vendeu → repõe o que vendeu. Prazo padrão {{ rep.prazo }} dias; prazo e alvo próprios ficam no cadastro do produto.
+(últimos 90 dias) + 20% de segurança. Vendeu → repõe o que vendeu. Prazo padrão {{ rep.prazo }} dias; prazo e alvo próprios ficam no cadastro do produto. 🔩 Peças miúdas (capacitor, relé, protetor, sensor, termostato…) que venderam ao menos 1 vez em 120 dias entram com alvo pela estação: verão 2–3, meia-estação 1–2, inverno 1.
 Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedido ou na lista.</p>
 {% if ok %}<div class="ok">{{ ok }}</div>{% endif %}
 <div class="tabs"><a href="#vermelho">🔴 Urgente ({{ rep.vermelho|length }})</a><a href="#amarelo">🟡 Pedir ({{ rep.amarelo|length }})</a>
@@ -46,7 +46,7 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
   {% for i in lista %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>
-      <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}{% if i.ajuste %} · alvo {{ i.ajuste }} em {{ i.ajustado_em.strftime('%d/%m') }}{% endif %}</div></td>
+      <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}{% if i.miuda %} · 🔩 peça miúda ({{ i.miuda }}){% endif %}{% if i.ajuste %} · alvo {{ i.ajuste }} em {{ i.ajustado_em.strftime('%d/%m') }}{% endif %}</div></td>
     <td class="n"><b>{{ i.estoque_txt }}</b> / {{ i.alvo_txt }} {{ i.unit }}
       <div class="barra"><span style="width:{{ [ (i.pct * 100)|int, 100 ]|min }}%;background:{{ '#dc2626' if i.zona == 'vermelho' else ('#f59e0b' if i.zona == 'amarelo' else '#16a34a') }}"></span></div></td>
     <td class="n">{{ i.vindo_txt or '' }}</td>

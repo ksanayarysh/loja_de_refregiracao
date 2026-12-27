@@ -7,6 +7,7 @@ Reposição: pulmão (buffer) do Goldratt — repõe o que vendeu até o estoque
 Encalhados: com estoque, sem venda há 120+ dias e no estoque há 120+ dias.
 """
 import math
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import text
@@ -15,6 +16,32 @@ PRAZO_PADRAO = 7       # dias até a mercadoria chegar (padrão; cada produto po
 FATOR_SEGURANCA = 1.2  # alvo = maior venda já vista dentro do prazo × este fator
 DIAS_HISTORICO = 90
 DIAS_ENCALHE = 120
+
+# Peças miúdas: muitos tamanhos/modelos, cada um vende pouco, mas a família vende toda semana.
+# Se vendeu pelo menos 1 vez em 120 dias, entra no pulmão com alvo pela estação do ano
+# (no verão do Rio sai muito mais capacitor, relé, protetor e sensor do que no inverno).
+MIUDAS = re.compile(r"capacitor|\brel[eé]\b|protetor t[eé]rmico|sensor|termostato|fus[ií]vel|bimetal|"
+                    r"bot[aã]o|timer|termistor|chave seletora", re.I)
+DIAS_MIUDAS = 120
+
+
+def estacao(mes: int) -> str:
+    """Estação de vendas no Rio: verão (nov–mar), inverno (mai–ago), meia-estação (abr, set, out)."""
+    if mes in (11, 12, 1, 2, 3):
+        return "verão"
+    if mes in (5, 6, 7, 8):
+        return "inverno"
+    return "meia-estação"
+
+
+def alvo_miuda(vendidos_120: float, mes: int) -> float:
+    """Alvo de peça miúda pela estação: verão 2 (3 se vendeu 3+ em 120 dias), meia-estação 1 (2 se 3+), inverno 1."""
+    est = estacao(mes)
+    if est == "verão":
+        return 3.0 if vendidos_120 >= 3 else 2.0
+    if est == "meia-estação":
+        return 2.0 if vendidos_120 >= 3 else 1.0
+    return 1.0
 
 
 async def _garantir(conn):
@@ -86,6 +113,10 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
              WHERE sold_at >= :ini GROUP BY 1, 2"""), {"ini": ini})).all():
         vendas.setdefault(pid, {})[dia] = max(float(q or 0), 0.0)
 
+    vendidos_120 = {pid: float(q or 0) for pid, q in (await conn.execute(text("""
+            SELECT product_id, SUM(qty) FROM sales_rel WHERE sold_at >= :ini GROUP BY 1"""),
+            {"ini": hoje - timedelta(days=DIAS_MIUDAS - 1)})).all()}
+
     guardado = {r["product_id"]: dict(r) for r in (await conn.execute(text("SELECT * FROM pulmao"))).mappings().all()}
     historico = {}
     for pid, dia, zona_dia in (await conn.execute(text(
@@ -102,6 +133,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
         prazo = int(r["prazo_entrega"] or prazo_padrao)
         dias_venda = sum(1 for q in v.values() if q > 0)
         g = guardado.get(r["id"])
+        miuda = None
         if r["estoque_alvo"] is not None and float(r["estoque_alvo"]) > 0:
             alvo, manual = float(r["estoque_alvo"]), True
         elif g:
@@ -118,6 +150,9 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
                 await conn.execute(text("INSERT INTO pulmao (product_id, alvo) VALUES (:p, :a) ON CONFLICT DO NOTHING"),
                                    {"p": r["id"], "a": alvo})
                 g = {"alvo": alvo, "criado": hoje, "ajustado_em": None, "ajuste": None}
+        elif _eh_un(r["unit"]) and MIUDAS.search(r["name"] or "") and vendidos_120.get(r["id"], 0) > 0:
+            alvo, manual = alvo_miuda(vendidos_120[r["id"]], hoje.month), False
+            miuda = estacao(hoje.month)
         else:
             continue  # sem venda repetida: fica fora do pulmão (novidade, sob encomenda ou parado)
         if alvo <= 0:
@@ -171,6 +206,7 @@ async def calcular_reposicao(conn, prazo_padrao: int = PRAZO_PADRAO) -> dict:
             "vindo": vindo, "vindo_txt": _fmt_q(vindo, r["unit"]) if vindo > 0 else "",
             "falta": falta, "comprar_txt": "", "comprar_qtd": "", "lista_id": r["id"],
             "custo": float(r["custo"]), "valor_excesso": max(prateleira - alvo, 0) * float(r["custo"]),
+            "miuda": miuda,
             "ajuste": (g or {}).get("ajuste") if not manual else None,
             "ajustado_em": (g or {}).get("ajustado_em") if not manual else None,
         }
