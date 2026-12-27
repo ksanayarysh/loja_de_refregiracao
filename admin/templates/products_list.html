@@ -155,12 +155,15 @@
 {% block content %}
 <div class="card">
   <h1>Produtos</h1>
-  {% if deleted %}<div class="ok-banner">🗑 Produto excluído com sucesso.</div>{% endif %}
+  {% if deleted %}<div class="ok-banner">🗑 Produto excluído com sucesso (foi para Inativos — dá para reativar).</div>{% endif %}
+  {% if reativado %}<div class="ok-banner">♻️ Reativado: {{ reativado }}</div>{% endif %}
+  {% if erro %}<div class="ok-banner" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;">{{ erro }}</div>{% endif %}
+  {% if inativos %}<div class="ok-banner" style="background:#fffbeb;color:#92400e;border-color:#fde68a;">🚫 Mostrando só produtos <b>inativos</b> (não aparecem no PDV nem no site). Confira foto e preço em ✏️ e clique em ♻️ Reativar.</div>{% endif %}
 
   {% set base = "/products" %}
   {% set dir_toggle = "desc" if direction == "asc" else "asc" %}
   {% macro url(p, sort_key=None, dir_key=None) -%}
-    {{ base }}?page={{ p }}&per_page={{ per_page }}&sort={{ sort_key or sort }}&direction={{ dir_key or direction }}{% if cat_filter %}&cat={{ cat_filter|urlencode }}{% endif %}{% if marca_filter %}&marca={{ marca_filter|urlencode }}{% endif %}{% if tipo_filter %}&tipo={{ tipo_filter }}{% endif %}
+    {{ base }}?page={{ p }}&per_page={{ per_page }}&sort={{ sort_key or sort }}&direction={{ dir_key or direction }}{% if cat_filter %}&cat={{ cat_filter|urlencode }}{% endif %}{% if marca_filter %}&marca={{ marca_filter|urlencode }}{% endif %}{% if tipo_filter %}&tipo={{ tipo_filter }}{% endif %}{% if inativos %}&inativos=1{% endif %}
   {%- endmacro %}
 
   <div class="topbar">
@@ -216,6 +219,7 @@
     <input type="hidden" name="per_page" value="{{ per_page }}">
     <input type="hidden" name="sort" value="{{ sort }}">
     <input type="hidden" name="direction" value="{{ direction }}">
+    {% if inativos %}<input type="hidden" name="inativos" value="1">{% endif %}
     <div style="position:relative;flex:1;max-width:320px;">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
       <input type="text" class="cat-filter-input" id="cat-filter" name="cat" value="{{ cat_filter }}" placeholder="Filtrar por categoria...">
@@ -231,6 +235,8 @@
     </select>
     <button class="search-button" type="submit">Filtrar</button>
     <button class="btn-bulk" type="button" onclick="toggleBulk()">☑️ Mudar categoria</button>
+    {% if inativos %}<a class="model-clear-btn" style="text-decoration:none;" href="/products?per_page={{ per_page }}">← Produtos ativos</a>
+    {% else %}<a class="model-clear-btn" style="text-decoration:none;" href="/products?inativos=1&per_page={{ per_page }}">🚫 Inativos ({{ n_inativos }})</a>{% endif %}
     {% if cat_filter or marca_filter or tipo_filter %}<a class="model-clear-btn" style="text-decoration:none;" href="/products?per_page={{ per_page }}&sort={{ sort }}&direction={{ direction }}">✕ Limpar</a>{% endif %}
   </form>
 
@@ -284,12 +290,19 @@
         <td class="unit-cell">{{ r['shelf_code'] or '—' }}</td>
         <td>
           <div class="action-cell">
+            {% if inativos %}
+            <form method="post" action="/products/{{ r['id'] }}/reativar" onsubmit="return confirm({{ ('Reativar ' ~ (r['name'] or '') ~ '? Volta ao PDV e ao site.')|tojson }});">
+              <button class="buy-btn" type="submit">♻️ Reativar</button>
+            </form>
+            <a class="edit-btn" href="/products/{{ r['id'] }}/edit">✏️</a>
+            {% else %}
             <button class="cart-btn" onclick="addToCart({{ r['id'] }}, '{{ r['name']|replace("'","\\'") }}', {{ r['sale_price'] or 0 }}, '{{ r['unit'] or 'un' }}', 1)">🛒</button>
             <button class="buy-btn" onclick="buyNow({{ r['id'] }}, {{ r['sale_price'] or 0 }}, '{{ r['unit'] or 'un' }}', 1)">⚡ Comprar</button>
             <a class="edit-btn" href="/products/{{ r['id'] }}/edit">✏️</a>
             <form method="post" action="/products/{{ r['id'] }}/delete" onsubmit="return confirm({{ ('Excluir ' ~ (r['name'] or '') ~ '?')|tojson }});">
               <button class="del-btn" type="submit">🗑</button>
             </form>
+            {% endif %}
           </div>
         </td>
       </tr>

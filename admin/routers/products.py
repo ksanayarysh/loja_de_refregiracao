@@ -284,8 +284,8 @@ async def edit_product_form(product_id: int, request: Request, _=Depends(basic_a
             text("""SELECT id, name, category_id, category2_id, unit, sale_price, promo_price, promo_until, promo2_pct, promo2_until, cost_price, min_stock,
                            image, description, shelf_code, linked_product_id, linked_qty, google_category,
                            gtin, brand, sku, ship_peso, ship_comp, ship_larg, ship_alt, ship_bloq, car_only, sem_frete_gratis, sob_encomenda, cost_estimado,
-                           prazo_entrega, estoque_alvo
-                    FROM products WHERE id = :id AND active = TRUE"""),
+                           prazo_entrega, estoque_alvo, active
+                    FROM products WHERE id = :id"""),
             {"id": product_id},
         )
         product = res.mappings().first()
@@ -461,6 +461,24 @@ async def update_product(
     return RedirectResponse(url=f"/products/{product_id}/edit?ok=1", status_code=303)
 
 
+@router.post("/products/{product_id}/reativar")
+async def reactivate_product(product_id: int, _=Depends(basic_auth)):
+    from urllib.parse import quote
+    async with engine.begin() as conn:
+        r = (await conn.execute(text("SELECT name FROM products WHERE id = :id"), {"id": product_id})).first()
+        if not r:
+            return RedirectResponse(url="/products?inativos=1", status_code=303)
+        dup = (await conn.execute(text(
+            "SELECT id FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(:n)) AND active = TRUE AND id != :id"),
+            {"n": r[0], "id": product_id})).first()
+        if dup:
+            return RedirectResponse(url="/products?inativos=1&erro=" + quote(
+                f"Já existe um produto ativo com o nome “{r[0]}” (#{dup[0]}). Renomeie antes de reativar."),
+                status_code=303)
+        await conn.execute(text("UPDATE products SET active = TRUE WHERE id = :id"), {"id": product_id})
+    return RedirectResponse(url="/products?inativos=1&reativado=" + quote(r[0]), status_code=303)
+
+
 @router.post("/products/{product_id}/delete")
 async def delete_product(product_id: int, _=Depends(basic_auth)):
     async with engine.begin() as conn:
@@ -483,14 +501,16 @@ async def products_list(
     cat: str = Query(""),
     marca: str = Query(""),
     tipo: str = Query(""),
+    inativos: str = Query(""),
     _=Depends(basic_auth),
 ):
     sort_col      = SORT_FIELDS.get(sort, SORT_FIELDS["name"])
+    so_inativos = inativos == "1"
     direction_sql = "DESC" if direction.lower() == "desc" else "ASC"
 
     # Фильтр по категории — на сервере, до LIMIT/OFFSET (иначе фильтруется только текущая страница)
     cat_q = cat.strip()
-    where = "p.active = TRUE"
+    where = "p.active = FALSE" if so_inativos else "p.active = TRUE"
     fparams: dict = {}
     if cat_q:
         where += " AND LOWER(COALESCE(c.name, 'Outro')) LIKE LOWER(:cat)"
@@ -543,6 +563,7 @@ async def products_list(
         # sale_price = preço efetivo (promo se houver); regular_price = preço normal
         rows = [{**dict(r), **_eff_price(r["sale_price"], r["promo_price"], r["promo_until"])} for r in rows_res.mappings().all()]
         categories = await _get_categories(conn)
+        n_inativos = int((await conn.execute(text("SELECT COUNT(*) FROM products WHERE active = FALSE"))).scalar() or 0)
 
     return templates.TemplateResponse("products_list.html", {
         "request": request, "rows": rows, "page": page, "per_page": per_page,
@@ -553,6 +574,8 @@ async def products_list(
         "sort": sort if sort in SORT_FIELDS else "name",
         "direction": "desc" if direction.lower() == "desc" else "asc",
         "deleted": request.query_params.get("deleted") == "1",
+        "inativos": so_inativos, "n_inativos": n_inativos,
+        "reativado": request.query_params.get("reativado"), "erro": request.query_params.get("erro"),
     })
 
 
