@@ -996,6 +996,10 @@ async def checkout_pix(request: Request):
         address = ", ".join(x for x in [rua, geo["bairro"], f'{geo["cidade"]} - {geo["uf"]}' if geo["cidade"] else "",
                                         f"{cep[:5]}-{cep[5:]}"] if x)
     if dtype == "lalamove":
+        from router import so_correios_hoje, AVISO_DOMINGO
+        if so_correios_hoje():
+            return JSONResponse({"error": AVISO_DOMINGO + " Calcule o frete de novo e escolha Correios ou retirada."},
+                                status_code=400)
         cep = re.sub(r"\D", "", str(delivery.get("cep", "")))
         service = str(delivery.get("service", ""))
         if service in KIT_BLOCKED_SERVICES and any(i.get("kit") or i.get("car_only") for i in items):

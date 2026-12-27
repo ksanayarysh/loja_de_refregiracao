@@ -31,6 +31,12 @@ def _client_ip(request) -> str:
 router = APIRouter()
 
 BRT = ZoneInfo("America/Sao_Paulo")
+AVISO_DOMINGO = "Aos domingos enviamos só pelos Correios/transportadora (motoboy e Lalamove voltam na segunda)."
+
+
+def so_correios_hoje() -> bool:
+    """Domingo (horário de Brasília): no site só Correios/transportadora, sem motoboy/Lalamove/Uber."""
+    return datetime.now(BRT).weekday() == 6
 
 # ── Jinja2 фильтр для ресайза изображений ─────────────────────────────────────
 ADMIN_URL = os.environ.get("ADMIN_URL", "").rstrip("/")
@@ -2774,6 +2780,24 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
         p = int(pid) if pid.isdigit() else None
         asyncio.create_task(_frete_log(request, cep_d, resp.status_code, data,
                                        src[:20], v, p, prod[:160], vd[:80]))
+    # domingo: a loja não chama motoboy/Lalamove/Uber — no site só aparece Correios/transportadora
+    if resp.status_code == 200 and so_correios_hoje():
+        try:
+            pub = _json.loads(resp.body)
+            if pub.get("options"):
+                so = [o for o in pub["options"] if str(o.get("service", "")).startswith("ME-")]
+                if so:
+                    pub["options"] = so
+                    pub["aviso_domingo"] = AVISO_DOMINGO
+                    resp = JSONResponse(pub, headers={"Cache-Control": "no-store"})
+                    data = dict(data, options=[o for o in data.get("options", [])
+                                               if str(o.get("service", "")).startswith("ME-")])
+                else:
+                    return JSONResponse({"error": AVISO_DOMINGO + " Para este pedido não há envio pelos Correios — "
+                                                  "escolha retirar na loja ou fale conosco no WhatsApp."},
+                                        status_code=400)
+        except Exception:
+            _blog_log.exception("frete: falha no filtro de domingo")
     # só para a dona (cookie /eu): custo real de cada entrega e o lucro que sobra
     if resp.status_code == 200 and data.get("options") and _is_owner(request):
         try:
