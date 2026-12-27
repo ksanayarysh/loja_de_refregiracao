@@ -42,7 +42,12 @@ def _env(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
 
 
+UBER_BLOQUEADO = True   # 27/12/2026: Uber desligada no site e na admin (cobranças no cartão). Mudar para False para religar.
+
+
 def ativo() -> bool:
+    if UBER_BLOQUEADO:
+        return False
     if _env("UBER_ATIVO", "1") == "0":
         return False
     return bool(_env("UBER_CLIENT_ID") and _env("UBER_CLIENT_SECRET") and _env("UBER_CUSTOMER_ID"))
@@ -156,6 +161,8 @@ async def place_order(quote: dict, client_name: str, client_phone: str, remarks:
         external_id=f"mtf-{sale_id}" if sale_id else None,
     )
     body = {k: v for k, v in body.items() if v not in (None, "")}
+    if UBER_BLOQUEADO:
+        raise UberError(0, "Uber bloqueada na MTF (27/12/2026)")
     data = await _request("POST", "/deliveries", body)
     return {"order_id": data["id"], "share_link": data.get("tracking_url"),
             "status": STATUS_MAP.get(data.get("status", ""), "ASSIGNING_DRIVER"),
