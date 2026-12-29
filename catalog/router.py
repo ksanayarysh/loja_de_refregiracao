@@ -2424,7 +2424,9 @@ async def margem_pedido(linhas: list) -> float:
 #   pedido >= FRETE_GRATIS_SEM_LIMITE (999) a qualquer distância atendida.
 #   Trava: só se o frete custar no máximo FRETE_GRATIS_MAX_MARGEM (70%) da margem do pedido;
 #   senão vale o desconto normal (metade). Assim a loja nunca fica no prejuízo.
-FRETE_GRATIS_MIN = float(os.environ.get("FRETE_GRATIS_MIN", "300"))
+# DESLIGADO (29/12/2026, pedido da Ksenia): sem frete grátis — só o desconto normal no frete.
+# 0 = desligado, mesmo que a variável exista no Railway. Para voltar: FRETE_GRATIS_MIN = float(os.environ.get(...)).
+FRETE_GRATIS_MIN = 0.0
 FRETE_GRATIS_KM = float(os.environ.get("FRETE_GRATIS_KM", "25"))
 FRETE_GRATIS_SEM_LIMITE = float(os.environ.get("FRETE_GRATIS_SEM_LIMITE", "999"))
 FRETE_GRATIS_MAX_MARGEM = float(os.environ.get("FRETE_GRATIS_MAX_MARGEM", "0.7"))
@@ -2487,7 +2489,7 @@ ENVIO_SUBSIDIO_PARTE = float(os.environ.get("ENVIO_SUBSIDIO_PARTE", "0.3333"))
 # ENVIO GRÁTIS para outros estados: pedido >= ENVIO_GRATIS_MIN (1499) -> a opção mais barata sai grátis
 #   e as outras custam só a diferença (ex.: PAC grátis, SEDEX + R$ 20). Trava: o envio mais barato
 #   tem que caber em FRETE_GRATIS_MAX_MARGEM (70%) da margem; senão vale o desconto normal de 1/3.
-ENVIO_GRATIS_MIN = float(os.environ.get("ENVIO_GRATIS_MIN", "1499"))
+ENVIO_GRATIS_MIN = 0.0   # DESLIGADO (29/12/2026) — era 1499 (variável ENVIO_GRATIS_MIN)
 
 
 def envio_final(preco: float, subtotal: float, margem: float, menor: float | None = None, gratis_ok: bool = True) -> float:
