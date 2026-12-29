@@ -1,0 +1,134 @@
+{% extends '_base_admin.html' %}
+{% block title %}Importar pedido — M.T.F{% endblock %}
+{% block extra_styles %}
+    .card{background:#fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:18px;margin-bottom:16px;}
+    h1{font-size:1.4rem;margin-bottom:4px;color:#111;}
+    .subtitle{font-size:.86rem;color:#888;margin-bottom:14px;}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;}
+    .f label{font-size:.75rem;font-weight:800;color:#555;margin:0 0 3px;display:block;}
+    .f input,.f select,textarea{padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-family:inherit;font-size:.9rem;box-sizing:border-box;background:#fff;}
+    .f input,.f select{height:38px;}
+    textarea{width:100%;min-height:260px;font-size:.82rem;}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:8px;background:#111827;color:#fff;text-decoration:none;font-weight:800;border:none;cursor:pointer;font-size:.9rem;font-family:inherit;}
+    .btn.red{background:#E2144A;} .btn.light{background:#fff;color:#111;border:1px solid #ccc;}
+    .aviso{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:10px 14px;border-radius:8px;font-weight:700;margin-bottom:12px;font-size:.88rem;}
+    .resumo{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;background:#f9fafb;border-radius:10px;padding:10px 14px;margin-bottom:12px;}
+    .resumo b{font-weight:900;}
+    .it{border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:10px;}
+    .it.off{opacity:.45;}
+    .it-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;}
+    .orig{font-weight:800;color:#111;font-size:.92rem;}
+    .meta{font-size:.78rem;color:#888;margin-top:2px;}
+    .it .row{margin:10px 0 0;}
+    .in-s{width:80px;text-align:right;}
+    .prod-sel{min-width:280px;max-width:100%;}
+    .novo{background:bisque;border-radius:10px;padding:10px;margin-top:10px;}
+    .novo .nome{min-width:320px;flex:1;}
+    .chk{width:22px;height:22px;accent-color:#E2144A;}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800;}
+    .tag.ok{background:#ecfdf5;color:#065f46;} .tag.novo-t{background:#fff7ed;color:#9a3412;}
+    .bar{position:sticky;bottom:0;background:#fff;border-top:2px solid #E2144A;padding:12px 0;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;}
+    @media(max-width:700px){ .prod-sel,.novo .nome{min-width:0;width:100%;} .f{flex:1 1 45%;} .f input,.f select{width:100%;} }
+{% endblock %}
+
+{% block content %}
+<h1>📋 Importar pedido</h1>
+<p class="subtitle">Cole o texto do carrinho ou do pedido do site do fornecedor: o admin acha os itens, o custo com frete e desconto, e lança em <a href="/shopping-list?aba=pedidos" style="color:#E2144A;font-weight:800">🚚 Pedidos</a>.</p>
+
+{% if etapa == 'colar' %}
+<form class="card" method="post" action="/shopping-list/importar">
+  <div class="row">
+    <div class="f"><label>Fornecedor</label>
+      <input name="fornecedor" list="forn" required placeholder="Eletrofrigor, Refritron…" value="{{ fornecedor }}" style="min-width:220px">
+      <datalist id="forn">{% for f in fornecedores %}<option value="{{ f }}">{% endfor %}</datalist></div>
+    <div class="f"><label>Data do pedido</label><input type="date" name="pedido_em" value="{{ pedido_em }}"></div>
+    <div class="f"><label>Previsão de chegada</label><input type="date" name="previsao" value="{{ previsao }}"></div>
+  </div>
+  <div class="f"><label>Texto do carrinho / pedido (selecione tudo na página e cole aqui)</label>
+    <textarea name="texto" required placeholder="Produto × 2   R$ 100,00&#10;…&#10;Subtotal R$ …&#10;Desconto … - R$ …&#10;Frete R$ …&#10;Total R$ …">{{ texto }}</textarea></div>
+  <div style="margin-top:12px;display:flex;gap:10px;"><button class="btn red" type="submit">🔎 Ler pedido</button>
+    <a class="btn light" href="/shopping-list?aba=pedidos">Voltar</a></div>
+</form>
+
+{% else %}
+<form method="post" action="/shopping-list/importar/lancar" id="fl">
+  <input type="hidden" name="n" value="{{ linhas|length }}">
+  {% for a in ped.avisos %}<div class="aviso">⚠️ {{ a }}</div>{% endfor %}
+  <div class="card">
+    <div class="row">
+      <div class="f"><label>Fornecedor</label>
+        <input name="fornecedor" list="forn" value="{{ fornecedor }}" required style="min-width:200px">
+        <datalist id="forn">{% for f in fornecedores %}<option value="{{ f }}">{% endfor %}</datalist></div>
+      <div class="f"><label>Data do pedido</label><input type="date" name="pedido_em" value="{{ pedido_em }}"></div>
+      <div class="f"><label>Previsão</label><input type="date" name="previsao" value="{{ previsao }}"></div>
+      <div class="f"><label>Nota do pedido</label><input name="nota" value="{{ nota }}" style="min-width:180px"></div>
+    </div>
+    <div class="resumo">
+      <span>Itens: <b>R$ {{ br(ped.soma) }}</b></span>
+      <span>Subtotal: <b>R$ {{ br(ped.subtotal) }}</b></span>
+      {% if ped.desconto %}<span>Desconto: <b>− R$ {{ br(ped.desconto) }}</b></span>{% endif %}
+      <span>Frete: <b>{{ 'R$ ' ~ br(ped.frete) if ped.frete else 'grátis' }}</b></span>
+      <span>Total pago: <b>R$ {{ br(ped.total) }}</b></span>
+      <span class="meta">custo = valor × {{ '%.4f'|format(ped.fator|float) }}</span>
+    </div>
+
+    {% for l in linhas %}{% set i = loop.index0 %}
+    <div class="it" id="it{{ i }}">
+      <div class="it-h">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <input type="checkbox" class="chk" name="usar_{{ i }}" value="1" checked onchange="document.getElementById('it{{ i }}').classList.toggle('off', !this.checked)">
+          <div><div class="orig">{{ l.nome }}</div>
+            <div class="meta">{{ l.qtd }} × · R$ {{ br(l.valor) }} no pedido</div></div>
+        </div>
+        <span class="tag {{ 'ok' if l.escolhido != 'novo' else 'novo-t' }}" id="tag{{ i }}">{{ '✓ achei no cadastro' if l.escolhido != 'novo' else '🆕 produto novo' }}</span>
+      </div>
+      <input type="hidden" name="orig_{{ i }}" value="{{ l.nome }}">
+      <div class="row">
+        <div class="f"><label>Qtd</label><input class="in-s" name="qtd_{{ i }}" value="{{ l.qtd }}" inputmode="decimal"></div>
+        <div class="f"><label>Custo un. (R$)</label><input class="in-s" name="custo_{{ i }}" value="{{ ('%.2f'|format(l.custo|float))|replace('.', ',') }}" inputmode="decimal"></div>
+        <div class="f" style="flex:1"><label>Produto no cadastro</label>
+          <select class="prod-sel" name="prod_{{ i }}" onchange="troca({{ i }})" id="sel{{ i }}">
+            {% for c in l.cands %}<option value="{{ c.id }}" {{ 'selected' if l.escolhido == c.id }}>#{{ c.id }} {{ c.name }}{{ ' (inativo)' if not c.active }} · estoque {{ '%g'|format(c.estoque) }}</option>{% endfor %}
+            <option value="novo" {{ 'selected' if l.escolhido == 'novo' }}>🆕 Cadastrar como produto novo</option>
+            <option value="outro">🔎 Outro produto…</option>
+          </select></div>
+      </div>
+      <div class="row" id="outro{{ i }}" style="display:none">
+        <div class="f" style="flex:1"><label>Digite e escolha o produto</label>
+          <input name="outro_{{ i }}" list="todos" placeholder="nome ou #id" style="width:100%"></div>
+      </div>
+      <div class="novo" id="novo{{ i }}" style="{{ '' if l.escolhido == 'novo' else 'display:none' }}">
+        <div class="row" style="margin:0">
+          <div class="f nome"><label>Nome no cadastro</label><input name="novo_nome_{{ i }}" value="{{ l.nome }}" style="width:100%"></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>Categoria</label><select name="cat_{{ i }}">
+            <option value="">—</option>
+            {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if l.cat == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+          <div class="f"><label>Unidade</label><input name="unit_{{ i }}" value="{{ l.unit or 'un' }}" style="width:70px"></div>
+          <div class="f"><label>Preço de venda (R$)</label><input class="in-s" name="venda_{{ i }}" value="{{ ('%.2f'|format(l.venda|float))|replace('.', ',') }}" inputmode="decimal"></div>
+        </div>
+        <div class="meta">Entra INATIVO: depois é só pôr foto e ativar em Produtos → Inativos.</div>
+      </div>
+    </div>
+    {% endfor %}
+    <datalist id="todos">{% for p in todos %}<option value="#{{ p.id }} {{ p.name }}{{ ' (inativo)' if not p.active }}">{% endfor %}</datalist>
+
+    <div class="bar">
+      <a class="btn light" href="/shopping-list/importar">↩ Colar outro</a>
+      <button class="btn red" type="submit">🚚 Lançar em Pedidos</button>
+    </div>
+  </div>
+</form>
+<script>
+function troca(i){
+  const v = document.getElementById('sel'+i).value;
+  document.getElementById('novo'+i).style.display = v === 'novo' ? '' : 'none';
+  document.getElementById('outro'+i).style.display = v === 'outro' ? '' : 'none';
+  const t = document.getElementById('tag'+i);
+  t.className = 'tag ' + (v === 'novo' ? 'novo-t' : 'ok');
+  t.textContent = v === 'novo' ? '🆕 produto novo' : '✓ produto do cadastro';
+}
+</script>
+{% endif %}
+{% endblock %}

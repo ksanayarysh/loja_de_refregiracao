@@ -55,7 +55,7 @@
 
 {% block content %}
 <h1>🛒 Compras</h1>
-<p class="subtitle">A pedir → pedido (onde e quando chega) → chegou (entra direto no estoque) · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ pediram e não tinha</a> · <a href="/reports/reposicao" style="color:#E2144A;font-weight:800">🛒 reposição sugerida</a></p>
+<p class="subtitle">A pedir → pedido (onde e quando chega) → chegou (entra direto no estoque) · <a href="/shopping-list/importar" style="color:#E2144A;font-weight:800">📋 importar pedido (colar carrinho)</a> · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ pediram e não tinha</a> · <a href="/reports/reposicao" style="color:#E2144A;font-weight:800">🛒 reposição sugerida</a></p>
 {% if msg %}<div class="ok-banner">✅ {{ msg }}</div>{% endif %}
 
 <div class="tabs">
@@ -120,6 +120,7 @@
 </div>
 
 {% elif aba == 'pedidos' %}
+<div style="margin-bottom:12px;"><a class="btn red" href="/shopping-list/importar">📋 Importar pedido (colar carrinho do fornecedor)</a></div>
 {% for (forn, pedido_em, previsao), itens in grupos %}
 {% set dias = (previsao - hoje).days if previsao else none %}
 <div class="card">
