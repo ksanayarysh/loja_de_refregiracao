@@ -635,6 +635,25 @@ async def shopping_list_remover(request: Request, _=Depends(basic_auth)):
     return RedirectResponse(f"/shopping-list?aba={aba}&msg={len(ids)} item(s) excluído(s)", status_code=303)
 
 
+@router.post("/shopping-list/datas")
+async def shopping_list_datas(request: Request, _=Depends(basic_auth)):
+    """Muda a data do pedido e/ou a previsão de chegada de um pedido inteiro (todos os itens do grupo)."""
+    form = await request.form()
+    ids = [int(x) for x in form.getlist("item_id") if str(x).isdigit()]
+    def _d(v):
+        try:
+            return date.fromisoformat(v) if v else None
+        except ValueError:
+            return None
+    previsao, pedido_em = _d(form.get("previsao")), _d(form.get("pedido_em"))
+    if ids:
+        async with engine.begin() as conn:
+            await conn.execute(text("""UPDATE shopping_list SET previsao = :pv, pedido_em = COALESCE(:pe, pedido_em)
+                                        WHERE status = 'pedido' AND id = ANY(:ids)"""),
+                               {"pv": previsao, "pe": pedido_em, "ids": ids})
+    return RedirectResponse("/shopping-list?aba=pedidos&msg=Datas do pedido atualizadas", status_code=303)
+
+
 @router.post("/shopping-list/{item_id}/receber")
 async def shopping_list_receber(item_id: int, qty: str = Form(""), unit_cost: str = Form(""), _=Depends(basic_auth)):
     async with engine.begin() as conn:

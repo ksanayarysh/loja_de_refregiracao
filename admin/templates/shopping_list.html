@@ -126,7 +126,16 @@
 <div class="card">
   <div class="grupo-h">
     <div><div class="f">🏪 {{ forn }}</div>
-      <div class="meta">Pedido {{ pedido_em.strftime('%d/%m') if pedido_em else '' }}{% if previsao %} · previsão {{ previsao.strftime('%d/%m') }}{% endif %}</div></div>
+      <div class="meta">Pedido {{ pedido_em.strftime('%d/%m') if pedido_em else '' }}{% if previsao %} · previsão {{ previsao.strftime('%d/%m') }}{% endif %}
+        · <a href="#" onclick="this.closest('.card').querySelector('.datas-form').style.display='flex';return false;" style="color:#E2144A;font-weight:800">📅 mudar datas</a></div>
+      <form class="datas-form" method="post" action="/shopping-list/datas" style="display:none;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:8px;">
+        {% for i in itens %}<input type="hidden" name="item_id" value="{{ i.id }}">{% endfor %}
+        <label style="font-size:.72rem;font-weight:800;color:#555;display:flex;flex-direction:column;gap:2px;">Pedido em
+          <input type="date" name="pedido_em" value="{{ pedido_em.isoformat() if pedido_em else '' }}" style="padding:6px 8px;border:1px solid #ccc;border-radius:7px;font-family:inherit;"></label>
+        <label style="font-size:.72rem;font-weight:800;color:#555;display:flex;flex-direction:column;gap:2px;">Previsão de chegada
+          <input type="date" name="previsao" value="{{ previsao.isoformat() if previsao else '' }}" style="padding:6px 8px;border:1px solid #ccc;border-radius:7px;font-family:inherit;"></label>
+        <button class="mini" type="submit" style="background:#111827;color:#fff;border-color:#111827;height:34px;">Salvar</button>
+      </form></div>
     <div>
       {% if dias is none %}<span class="tag none">sem previsão</span>
       {% elif dias < 0 %}<span class="tag late">⚠️ atrasado {{ -dias }} dia{{ 's' if dias < -1 }}</span>
