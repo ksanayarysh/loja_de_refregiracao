@@ -32,7 +32,7 @@ router = APIRouter()
 
 BRT = ZoneInfo("America/Sao_Paulo")
 AVISO_DOMINGO = ("Fora do horário da loja (seg. a sáb., 8h30–17h30) e aos domingos enviamos só pelos "
-                 "Correios/transportadora — motoboy e Lalamove só dentro do horário.")
+                 "Correios — motoboy e Lalamove só dentro do horário.")
 
 
 def so_correios_hoje() -> bool:
@@ -56,7 +56,7 @@ def aviso_entrega() -> str:
         volta = "na segunda-feira, a partir das 8h30"
     else:
         volta = "amanhã, a partir das 8h30"
-    return f"Agora só enviamos pelos Correios/transportadora. Motoboy e Lalamove voltam {volta}."
+    return f"Agora só enviamos pelos Correios. Motoboy e Lalamove voltam {volta}."
 
 # ── Jinja2 фильтр для ресайза изображений ─────────────────────────────────────
 ADMIN_URL = os.environ.get("ADMIN_URL", "").rstrip("/")

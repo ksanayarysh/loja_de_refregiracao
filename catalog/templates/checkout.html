@@ -148,7 +148,7 @@
         <input type="radio" name="dtype" value="lalamove">
         <div class="co-opt-main">
           <div class="co-opt-name">Entrega no endereço</div>
-          <div class="co-opt-hint">Rio: Lalamove ou Uber, pago até 16h chega hoje{% if envio_brasil() %} · Outros estados: Correios/transportadora, envio em até 1 dia útil{% endif %}</div>
+          <div class="co-opt-hint">Rio: Lalamove ou Uber, pago até 16h chega hoje{% if envio_brasil() %} · Outros estados: Correios, envio em até 1 dia útil{% endif %}</div>
         </div>
       </label>
 
@@ -532,7 +532,7 @@ async function calcFrete(auto) {
       return;
     }
     $('frete-msg').innerHTML = isMe
-      ? `<div class="co-local">📍 ${lugar} · envio por <strong>Correios / transportadora</strong></div>`
+      ? `<div class="co-local">📍 ${lugar} · envio por <strong>Correios</strong></div>`
       : `<div class="co-local">📍 ${lugar} · ${d.distance_km.toFixed(1).replace('.', ',')} km · entrega via <strong>${d.options.some(o => o.service === 'UBER') ? 'Lalamove ou Uber' : 'Lalamove'}</strong></div>`;
     if (d.aviso_domingo) $('frete-msg').innerHTML += `<div class="co-note" style="margin:0 0 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 11px;color:#92400e;">🕗 ${esc(d.aviso_domingo)}</div>`;
     // kit de instalação (tubos, suporte) não vai de moto (regra só da Lalamove)

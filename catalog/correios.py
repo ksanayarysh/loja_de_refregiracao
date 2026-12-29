@@ -210,6 +210,10 @@ def _linhas(items: list) -> list:
 _cache: dict = {}   # (cep, itens) -> (ts, resultado)
 
 
+# Só Correios no site (sem Jadlog, J&T, Loggi etc.), mesmo que MELHOR_ENVIO_SO no Railway diga outra coisa.
+SO_CORREIOS = True
+
+
 async def cotar(cep: str, items: list) -> dict:
     """-> {"options": [...]} | {"bloqueados": [nomes]} | {"erro": "..."}"""
     cep = re.sub(r"\D", "", cep or "")
@@ -265,6 +269,8 @@ async def cotar(cep: str, items: list) -> dict:
         if any(" ".join(x.split()) in completo_low for x in excluir):      # sem ponto de postagem perto da loja
             continue
         if so and not any(x in empresa_low for x in so):  # lista do que aceitar (ex.: Correios,J&T,Jadlog)
+            continue
+        if SO_CORREIOS and "correios" not in empresa_low:   # 29/12/2026: só Correios (PAC, SEDEX, Mini Envios…)
             continue
         try:
             preco = float(s.get("custom_price") or s.get("price"))
