@@ -2606,6 +2606,8 @@ async def _frete_log(request: Request, cep: str, status: int, data: dict,
         linhas = " · ".join(f"{FRETE_OPTIONS[s][0]} {brl(p)}" + (f" ({'Uber' if s == 'UBER' else 'Lalamove'} {brl(base[s])})" if base.get(s) else "")
                             for s, p in prices.items() if s in FRETE_OPTIONS)
         km = str(data.get('distance_km', '')).replace('.', ',')
+        if so_correios_hoje():   # domingo / fora do horário: o cliente NÃO viu motoboy nem carro
+            linhas = "🌙 fora do horário — cliente viu só Correios"
         corpo = f"{lugar} · {km} km\n{linhas}"
         me = [o for o in opts if str(o.get("service", "")).startswith("ME-")]
         if me:
