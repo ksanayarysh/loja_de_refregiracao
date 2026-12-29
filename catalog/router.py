@@ -2427,6 +2427,9 @@ async def margem_pedido(linhas: list) -> float:
 # DESLIGADO (29/12/2026, pedido da Ksenia): sem frete grátis — só o desconto normal no frete.
 # 0 = desligado, mesmo que a variável exista no Railway. Para voltar: FRETE_GRATIS_MIN = float(os.environ.get(...)).
 FRETE_GRATIS_MIN = 0.0
+# Desconto no frete (loja pagava metade no Rio / 1/3 para outros estados) também DESLIGADO (29/12/2026):
+# o cliente paga o frete cheio, qualquer valor de pedido. True = volta o desconto.
+FRETE_DESCONTO_ATIVO = False
 FRETE_GRATIS_KM = float(os.environ.get("FRETE_GRATIS_KM", "25"))
 FRETE_GRATIS_SEM_LIMITE = float(os.environ.get("FRETE_GRATIS_SEM_LIMITE", "999"))
 FRETE_GRATIS_MAX_MARGEM = float(os.environ.get("FRETE_GRATIS_MAX_MARGEM", "0.7"))
@@ -2473,7 +2476,7 @@ def frete_gratis(preco_lalamove: float, subtotal: float, margem: float, km=None,
 def frete_final(preco_lalamove: float, subtotal: float, margem: float, km=None, gratis_ok: bool = True) -> float:
     if frete_gratis(preco_lalamove, subtotal, margem, km, gratis_ok):
         return 0.0
-    if subtotal <= FRETE_SUBSIDIO_MIN or margem <= 0:
+    if not FRETE_DESCONTO_ATIVO or subtotal <= FRETE_SUBSIDIO_MIN or margem <= 0:
         return round(preco_lalamove, 2)
     desconto = min(preco_lalamove / 2, margem / 2)
     return round(preco_lalamove - desconto, 2)
@@ -2498,7 +2501,7 @@ def envio_final(preco: float, subtotal: float, margem: float, menor: float | Non
     if (gratis_ok and ENVIO_GRATIS_MIN > 0 and subtotal >= ENVIO_GRATIS_MIN and margem > 0
             and menor <= margem * FRETE_GRATIS_MAX_MARGEM):
         return round(max(0.0, preco - menor), 2)
-    if subtotal <= ENVIO_SUBSIDIO_MIN or margem <= 0:
+    if not FRETE_DESCONTO_ATIVO or subtotal <= ENVIO_SUBSIDIO_MIN or margem <= 0:
         return round(preco, 2)
     desconto = min(preco * ENVIO_SUBSIDIO_PARTE, margem / 2)
     return round(preco - desconto, 2)
