@@ -170,7 +170,8 @@ def candidatos(nome: str, produtos: list, n: int = 6) -> list:
     for p in produtos:
         pc, pp = p["_cod"], p["_pal"]
         comuns = cod & pc
-        s = sum(3 if c.startswith("gas:") else 10 for c in comuns)
+        # gás igual ajuda a ordenar, mas sozinho não basta (manifold/mangueira "R410" não é gás R410)
+        s = 10 * sum(1 for c in comuns if not c.startswith("gas:")) + (1.5 if any(c.startswith("gas:") for c in comuns) else 0)
         if peso and p["_peso"] and peso != p["_peso"]:
             s -= 4
         if pal and pp:
@@ -244,7 +245,7 @@ async def importar_ler(request: Request, _=Depends(basic_auth)):
     for it in ped["itens"]:
         cands = candidatos(it["nome"], produtos)
         melhor = cands[0] if cands else None
-        auto = bool(melhor and melhor[0] >= 2.4)   # código igual, ou nome bem parecido
+        auto = bool(melhor and melhor[0] >= 2.6)   # código igual, ou nome bem parecido
         linhas.append({**it, "cands": [p for _, p in cands], "escolhido": melhor[1]["id"] if auto else "novo",
                        "cat": (melhor[1]["category_id"] if melhor else None), "unit": (melhor[1]["unit"] if melhor else "un"),
                        "venda": _venda_sugerida(it["custo"])})
