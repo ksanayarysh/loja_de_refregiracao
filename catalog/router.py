@@ -2627,7 +2627,13 @@ async def _frete_log(request: Request, cep: str, status: int, data: dict,
         if menor:
             extra += f" · frete = {round(menor / valor * 100)}% do valor"
     calc = data.get("_calc")
-    if calc and calc.get("envio") and resultado == "ok":
+    if calc and resultado == "ok" and not FRETE_DESCONTO_ATIVO:
+        # sem desconto no frete (desde 29/12/2026): o cliente sempre paga o frete cheio — só mostra o lucro
+        mg = calc.get("margem", 0)
+        extra += f"\n💰 Pedido {brl(calc['subtotal'])} · lucro dos produtos {brl(mg)}"
+        if calc.get("sem_custo"):
+            extra += "\n⚠️ Sem custo cadastrado (margem 0): " + ", ".join(calc["sem_custo"][:5])
+    elif calc and calc.get("envio") and resultado == "ok":
         if calc["subtotal"] <= ENVIO_SUBSIDIO_MIN:
             extra += f"\nℹ️ Pedido {brl(calc['subtotal'])} (até {brl(ENVIO_SUBSIDIO_MIN)}): envio cheio"
         else:

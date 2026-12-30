@@ -164,8 +164,28 @@ def _peso(s: str):
     return round(v * 1000 if m.group(2) == "kg" else v)
 
 
+# tipo de peça: a 1ª palavra "de tipo" do nome. Válvula ≠ gás, mangueira ≠ gás, mesmo com "R134a" no nome.
+_TIPOS = {
+    "valvula": "valvula", "registro": "valvula", "gas": "gas", "fluido": "gas", "botija": "gas", "cilindro": "gas",
+    "mangueira": "mangueira", "manguiera": "mangueira", "manifold": "manifold", "adaptador": "adaptador",
+    "engate": "adaptador", "capacitor": "capacitor", "compressor": "compressor", "rele": "rele", "protetor": "protetor",
+    "turbina": "turbina", "helice": "helice", "motor": "motor", "sensor": "sensor", "rede": "sensor",
+    "termostato": "termostato", "placa": "placa", "filtro": "filtro", "tubo": "tubo", "maçarico": "macarico",
+    "macarico": "macarico", "fusivel": "fusivel", "chave": "chave", "controle": "controle", "dreno": "dreno",
+    "resistencia": "resistencia", "timer": "timer", "kit": None, "jogo": None,
+}
+
+
+def _tipo(s: str):
+    for w in re.findall(r"[a-z]+", _norm(s))[:4]:
+        if w in _TIPOS and _TIPOS[w]:
+            return _TIPOS[w]
+    return None
+
+
 def candidatos(nome: str, produtos: list, n: int = 6) -> list:
     cod, pal, ten, peso = _codigos(nome), _palavras(nome), _tensao(nome), _peso(nome)
+    tipo = _tipo(nome)
     out = []
     for p in produtos:
         pc, pp = p["_cod"], p["_pal"]
@@ -173,6 +193,8 @@ def candidatos(nome: str, produtos: list, n: int = 6) -> list:
         # gás igual ajuda a ordenar, mas sozinho não basta (manifold/mangueira "R410" não é gás R410)
         s = 10 * sum(1 for c in comuns if not c.startswith("gas:")) + (1.5 if any(c.startswith("gas:") for c in comuns) else 0)
         if peso and p["_peso"] and peso != p["_peso"]:
+            s -= 4
+        if tipo and p["_tipo"] and tipo != p["_tipo"]:     # válvula x gás, mangueira x gás…
             s -= 4
         if pal and pp:
             s += 4 * len(pal & pp) / len(pal | pp)
@@ -207,6 +229,7 @@ async def _produtos(conn) -> list:
         d = dict(r)
         d["_cod"], d["_pal"], d["_ten"], d["_peso"] = (_codigos(d["name"]), _palavras(d["name"]),
                                                        _tensao(d["name"]), _peso(d["name"]))
+        d["_tipo"] = _tipo(d["name"])
         out.append(d)
     return out
 
