@@ -180,6 +180,31 @@
     }
   })();
 </script>
+<script>
+  // 🔒 Reservas do site (retirar na loja) ainda abertas: mostrar na busca e avisar antes de vender a peça reservada
+  window.MTF_RES = {};
+  window.mtfResReady = fetch('/api/reservas/abertas').then(r => r.ok ? r.json() : {}).then(d => { window.MTF_RES = d || {}; }).catch(() => {});
+  window.resInfo = function (id) { return window.MTF_RES[String(id)] || null; };
+  window.resTxt = function (id) {        // " · 🔒 1 em reserva (R-1012 João)" para a linha do estoque
+    const r = window.resInfo(id);
+    if (!r) return '';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    return ` · <span style="color:#b45309;font-weight:800">🔒 ${+r.qty} em reserva (${esc(r.quem.join(', '))})</span>`;
+  };
+  // true = pode vender. Avisa quando a venda come a peça reservada (ex.: última unidade)
+  window.resCheck = function (id, name, qty, jaNoCarrinho) {
+    const r = window.resInfo(id);
+    if (!r) return true;
+    const livre = Math.max(0, (+r.stock || 0) - (+r.qty || 0));
+    const quer = (+qty || 1) + (+jaNoCarrinho || 0);
+    if (quer <= livre + 1e-9) return true;
+    const ok = confirm(`⚠️ ${name || 'Esta peça'}: ${+r.qty} un reservada(s) no site para ${r.quem.join(', ')}.\n`
+      + `Estoque ${+r.stock}, livre ${livre}${jaNoCarrinho ? `, no carrinho já ${+jaNoCarrinho}` : ''}.\n\n`
+      + `Vender mesmo assim? (se o cliente da reserva já retirou, marque "retirada" em Reservas)`);
+    if (ok) { try { sessionStorage.setItem('mtf_res_ok', String(id)); } catch (e) {} }   // "Comprar agora" → não pergunta de novo
+    return ok;
+  };
+</script>
 {% endblock %}
 <script>
   // 🛒 «adicionar à lista de compras» sem sair da página (estoque, reposição…): manda por fetch e só muda o botão

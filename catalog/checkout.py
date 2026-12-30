@@ -303,13 +303,15 @@ def _fmt_qty(v: float) -> str:
 
 
 async def _stock_map(ids) -> dict:
-    """id -> estoque atual (mesma conta do catálogo: soma de stock_movements, mínimo 0)."""
+    """id -> estoque atual (mesma conta do catálogo: soma de stock_movements menos reservas abertas, mínimo 0)."""
+    from router import RESERVADO_SQL, _ensure_reservas_table
     ids = [int(i) for i in ids if i]
     if not ids:
         return {}
+    await _ensure_reservas_table()
     async with engine.connect() as conn:
         rows = (await conn.execute(text("""
-            SELECT p.id, GREATEST(0, COALESCE(SUM(sm.qty), 0)) AS stock
+            SELECT p.id, GREATEST(0, COALESCE(SUM(sm.qty), 0) - """ + RESERVADO_SQL + """) AS stock
             FROM products p
             LEFT JOIN stock_movements sm ON sm.product_id = p.id
             WHERE p.id = ANY(:ids)

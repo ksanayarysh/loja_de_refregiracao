@@ -43,6 +43,31 @@ async def reservas_page(request: Request, ver: str = Query("abertas"), _=Depends
                                                          "active_page": "reservas"})
 
 
+RESERVA_DIAS = 3     # reserva "nova" mais velha que isso não segura mais a peça (cliente sumiu / esqueceram de marcar)
+
+
+@router.get("/api/reservas/abertas")
+async def reservas_abertas(_=Depends(basic_auth)):
+    """{product_id: {qty, quem: ["R-1012 João"], stock}} das reservas abertas — para a busca e o aviso no PDV."""
+    try:
+        async with engine.connect() as conn:
+            rows = (await conn.execute(text(f"""
+                SELECT r.product_id, r.qty, r.id, r.name,
+                       (SELECT COALESCE(SUM(sm.qty), 0) FROM stock_movements sm WHERE sm.product_id = r.product_id) AS stock
+                FROM reservas r
+                WHERE r.status = 'nova' AND r.product_id IS NOT NULL
+                  AND r.created_at >= NOW() - INTERVAL '{RESERVA_DIAS} days'
+                ORDER BY r.id"""))).mappings().all()
+    except Exception:
+        return {}     # tabela ainda não existe
+    out: dict = {}
+    for r in rows:
+        d = out.setdefault(str(r["product_id"]), {"qty": 0.0, "quem": [], "stock": max(0.0, float(r["stock"] or 0))})
+        d["qty"] += float(r["qty"] or 1)
+        d["quem"].append(f"R-{int(r['id']) + 1000} {(r['name'] or '').split(' ')[0].title()}".strip())
+    return out
+
+
 @router.post("/reservas/{rid}/{acao}")
 async def reserva_status(rid: int, acao: str, _=Depends(basic_auth)):
     novo = {"retirada": "retirada", "cancelar": "cancelada", "reabrir": "nova"}.get(acao)

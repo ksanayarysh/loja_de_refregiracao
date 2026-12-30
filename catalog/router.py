@@ -848,14 +848,51 @@ def _apply_promo(r: dict) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+RESERVA_DIAS = 3     # reserva "nova" segura a peça por até 3 dias (depois volta a aparecer no site)
+_reservas_ready = False
+
+
+async def _ensure_reservas_table():
+    """Tabela das reservas "retirar na loja" (reservas.py usa a mesma). Criada aqui porque o estoque do site desconta as abertas."""
+    global _reservas_ready
+    if _reservas_ready:
+        return
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS reservas (
+                    id           SERIAL PRIMARY KEY,
+                    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    product_id   INTEGER,
+                    product_name VARCHAR(200),
+                    qty          NUMERIC(10,3) NOT NULL DEFAULT 1,
+                    price        NUMERIC(10,2),
+                    name         VARCHAR(120),
+                    phone        VARCHAR(20),
+                    ip           VARCHAR(64),
+                    src          VARCHAR(80),
+                    status       VARCHAR(12) NOT NULL DEFAULT 'nova',
+                    status_at    TIMESTAMPTZ
+                )"""))
+        _reservas_ready = True
+    except Exception:
+        _blog_log.exception("reservas: não criou a tabela")
+
+
+# Estoque que o site pode vender: soma do estoque menos as reservas abertas (o cliente não vê a reserva, só o que sobra)
+RESERVADO_SQL = (f"(SELECT COALESCE(SUM(rv.qty), 0) FROM reservas rv WHERE rv.product_id = p.id AND rv.status = 'nova' "
+                 f"AND rv.created_at >= NOW() - INTERVAL '{RESERVA_DIAS} days')")
+
+
 async def _get_products(conn):
     await _ensure_promo_column()
+    await _ensure_reservas_table()
     res = await conn.execute(text("""
         SELECT p.id, p.name, p.sale_price, p.promo_price, p.promo_until, p.unit, p.image, p.description,
                p.google_category, p.promo2_pct, p.promo2_until,
                COALESCE(c.name, 'Outro') AS category_name,
                c2.name AS category2_name,
-               GREATEST(0, COALESCE(SUM(sm.qty), 0)) AS current_stock
+               GREATEST(0, COALESCE(SUM(sm.qty), 0) - """ + RESERVADO_SQL + """) AS current_stock
         FROM products p
         LEFT JOIN categories c  ON c.id  = p.category_id
         LEFT JOIN categories c2 ON c2.id = p.category2_id

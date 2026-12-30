@@ -296,7 +296,11 @@
     if (o && o.value) searchEl.value = o.text.replace(/\s*\([^)]*\)\s*$/, '').trim();
   });
   document.getElementById('saleForm').addEventListener('submit', e => {
-    if (!productSel.value) { e.preventDefault(); alert('Escolha o produto na lista.'); searchEl.focus(); }
+    if (!productSel.value) { e.preventDefault(); alert('Escolha o produto na lista.'); searchEl.focus(); return; }
+    let jaOk = null;
+    try { jaOk = sessionStorage.getItem('mtf_res_ok'); sessionStorage.removeItem('mtf_res_ok'); } catch (_) {}
+    if (jaOk !== productSel.value && window.resCheck
+        && !resCheck(productSel.value, searchEl.value, parseNum(qtyEl.value) || 1, 0)) e.preventDefault();
   });
 
   // ── ESTOQUE ──
@@ -305,6 +309,7 @@
     data.forEach(p => { stockLevels[p.id] = p; });
     updateStockHint();
   }).catch(() => {});
+  (window.mtfResReady || Promise.resolve()).then(() => updateStockHint());
 
   function updateStockHint() {
     const opt = selectedOpt();
@@ -331,6 +336,13 @@
     } else {
       hint.className = 'stock-hint stock-ok';
       hint.textContent = `✅ Em estoque: ${fmtQty(stock, unit)} ${unit}`;
+    }
+
+    const r = window.resInfo && resInfo(opt.value);
+    if (r) {
+      const livre = Math.max(0, stock - r.qty);
+      hint.className = livre <= 0 ? 'stock-hint stock-empty' : 'stock-hint stock-low';
+      hint.textContent += ` · 🔒 ${+r.qty} em reserva (${r.quem.join(', ')}) → livre ${fmtQty(livre, unit)}`;
     }
 
     normalizeQtyInputForUnit();

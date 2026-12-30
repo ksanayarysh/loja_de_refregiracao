@@ -286,6 +286,7 @@
         <td class="unit-cell">{{ r['unit'] or '' }}</td>
         <td style="text-align:right;font-weight:800;color:{% if r['current_stock']<=0 %}#dc2626{% else %}#166534{% endif %};">
           {% if r['unit']=='kg' %}{{ "%.3f"|format(r['current_stock']) }}{% else %}{{ "%.0f"|format(r['current_stock']) }}{% endif %}
+          <div class="res-cell" data-res="{{ r['id'] }}" style="font-size:.72rem;font-weight:800;color:#b45309;"></div>
         </td>
         <td class="unit-cell">{{ r['shelf_code'] or '—' }}</td>
         <td>
@@ -338,6 +339,7 @@
 {% block scripts %}
 {{ super() }}
 <script>
+(window.mtfResReady||Promise.resolve()).then(()=>{document.querySelectorAll('.res-cell').forEach(el=>{const r=window.resInfo&&resInfo(el.dataset.res);if(r)el.textContent=`🔒 ${+r.qty} reserva`;});});
 let cart = JSON.parse(localStorage.getItem('mtf_cart')||'[]');
 cart = cart.map(i => ({...i, qty: Math.round(parseFloat(i.qty) * 1000) / 1000}));
 function saveCart(){localStorage.setItem('mtf_cart',JSON.stringify(cart));}
@@ -381,6 +383,8 @@ function openCart(){ renderCart(); document.getElementById('cart-drawer').classL
 function closeCart(){ document.getElementById('cart-drawer').classList.remove('open'); document.getElementById('cart-overlay').classList.remove('open'); }
 function addToCart(id,name,price,unit,qty){
   qty = roundQty(qty || 1);
+  const noCarrinho = cart.filter(i=>i.id===id).reduce((t,i)=>t+(+i.qty||0),0);
+  if (window.resCheck && !resCheck(id, name, qty, noCarrinho)) return;
   const e = cart.find(i=>i.id===id);
   if (e) { e.qty = roundQty(e.qty + qty); } else { cart.push({id,name,price,unit,qty}); }
   saveCart(); updateBadge(); openCart();
@@ -392,7 +396,7 @@ function updateQty(id, qty){
   saveCart(); updateBadge(); renderCart();
 }
 function clearCart(){ if (!confirm('Limpar o carrinho?')) return; cart = []; saveCart(); updateBadge(); renderCart(); }
-function buyNow(id,price,unit,qty){window.location.href=`/sales/new?product_id=${id}&qty=${qty||1}&unit_price=${price}`;}
+function buyNow(id,price,unit,qty){if(window.resCheck&&!resCheck(id,'',qty||1,0))return;window.location.href=`/sales/new?product_id=${id}&qty=${qty||1}&unit_price=${price}`;}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function searchProducts() {
   const q = document.getElementById('search-input').value.trim();
@@ -411,7 +415,7 @@ async function searchProducts() {
       const stockColor=stock<=0?'#dc2626':'#166534';
       const stockQty=p.unit==='kg'?parseFloat(stock).toFixed(3):Math.round(stock);
       const shelfPart=p.shelf_code?` · 📍 ${escapeHtml(p.shelf_code)}`:'';
-      const stockLine=stock!==null?`<div class="result-unit"><span style="color:${stockColor};font-weight:700;">${stockQty} ${unit} em estoque</span>${shelfPart}</div>`:`<div class="result-unit">${unit}</div>`;
+      const stockLine=stock!==null?`<div class="result-unit"><span style="color:${stockColor};font-weight:700;">${stockQty} ${unit} em estoque</span>${window.resTxt?resTxt(p.id):''}${shelfPart}</div>`:`<div class="result-unit">${unit}</div>`;
       const img=p.image?`<img class="result-thumb" src="${escapeHtml(p.image)}" alt="${name}" loading="lazy" title="Ver foto" data-foto="${escapeHtml(p.image)}" data-nome="${name}" onerror="this.style.visibility='hidden'">`:`<div class="result-thumb-ph">📦</div>`;
       return `<div class="result-item">${img}<div class="result-info"><div class="result-name">${p.on_promo?'<span class="promo-badge">Promoção</span>':''}${name}</div>${stockLine}</div><span class="result-price">${p.on_promo?`<span class="old-price" style="text-align:right;">R$ ${parseFloat(p.regular_price).toFixed(2)}</span>`:''}R$ ${price.toFixed(2)}</span><div class="result-actions"><button class="btn-cart" onclick="addToCart(${p.id},'${name}',${price},'${unit}',1)">🛒 Carrinho</button><button class="btn-buy" onclick="buyNow(${p.id},${price},'${unit}',1)">⚡ Comprar agora</button><button class="btn-hist" type="button" data-hist="${p.id}" data-unit="${unit}">📊 Histórico</button><a class="edit-btn" href="/products/${p.id}/edit">✏️</a></div><div class="hist-box" id="hist-${p.id}"></div></div>`;
     }).join('');
@@ -502,7 +506,7 @@ async function modelSearch() {
         </div>
         <div class="mresult-right">
           <span class="mresult-price">${p.on_promo?`<span class="old-price" style="text-align:right;">R$ ${parseFloat(p.regular_price).toFixed(2)}</span>`:''}R$ ${price.toFixed(2)}</span>
-          <span class="mresult-stock" style="color:${stockColor};">Estoque: ${stockQty} ${unit}</span>
+          <span class="mresult-stock" style="color:${stockColor};">Estoque: ${stockQty} ${unit}</span>${window.resTxt&&resTxt(p.id)?`<span class="mresult-stock">${resTxt(p.id).replace(' · ','')}</span>`:''}
           ${shelf ? `<span class="mresult-stock" style="color:#555;">📍 ${shelf}</span>` : ''}
           <div class="mresult-actions">
             <button class="btn-cart" onclick="addToCart(${p.id},'${name}',${price},'${unit}',1)">🛒</button>

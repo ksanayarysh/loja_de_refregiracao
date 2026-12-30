@@ -208,6 +208,8 @@ function roundQty(qty) {
 
 function addToCart(id, name, price, unit, qty = 1) {
   qty = roundQty(qty);
+  const noCarrinho = cart.filter(i => i.id === id).reduce((t, i) => t + (+i.qty || 0), 0);
+  if (window.resCheck && !resCheck(id, name, qty, noCarrinho)) return;
   // junta só com a mesma peça pelo MESMO preço (peça vinda de kit tem preço com desconto)
   const existing = cart.find(i => i.id === id && !i.kit && Math.abs(i.price - price) < 0.0001);
   if (existing) {
@@ -305,6 +307,7 @@ function checkoutCart() {
 }
 
 function buyNow(id, name, price, unit, qty = 1) {
+  if (window.resCheck && !resCheck(id, name, qty, 0)) return;
   window.location.href = `/sales/new?product_id=${id}&qty=${qty}&unit_price=${price}`;
 }
 
@@ -551,7 +554,7 @@ async function searchProducts() {
         const stockEl = document.createElement('div');
         stockEl.className = 'result-stock';
         const shelfPart = p.shelf_code ? ` · 📍 ${String(p.shelf_code).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}` : '';
-        stockEl.innerHTML = `<span style="color:${stockColor};font-weight:700">${stock} ${p.unit} em estoque</span><span>${shelfPart}</span>`;
+        stockEl.innerHTML = `<span style="color:${stockColor};font-weight:700">${stock} ${p.unit} em estoque</span>${window.resTxt ? resTxt(p.id) : ''}<span>${shelfPart}</span>`;
         info.appendChild(stockEl);
       }
 

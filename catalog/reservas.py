@@ -103,6 +103,11 @@ async def criar_reserva(request: Request):
              "ip": ip, "src": src})).scalar()
     hist.append(agora)
     _por_ip[ip] = hist
+    try:                                   # a peça reservada sai do estoque do site já (sem esperar os 5 min do cache)
+        import router as _router
+        _router._products_cache_ts = 0
+    except Exception:
+        pass
     quando = quando_retirar()
     if not _is_owner(request):
         try:

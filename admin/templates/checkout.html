@@ -386,6 +386,12 @@
     if (document.getElementById('payment_type').value === 'saldo' && !clientId) {
       alert('Selecione um cliente para pagamento por saldo!'); return;
     }
+    // 🔒 peça reservada no site (retirar na loja): avisa antes de vender a unidade do cliente da reserva
+    if (window.resCheck) {
+      const porId = {};
+      cart.forEach(i => { porId[i.id] = porId[i.id] || { name: i.name, qty: 0 }; porId[i.id].qty += +i.qty || 0; });
+      for (const id in porId) { if (!resCheck(id, porId[id].name, porId[id].qty, 0)) return; }
+    }
     document.getElementById('items-json').value = JSON.stringify(cart.map(i => ({
       product_id: i.id,
       qty: i.qty,
