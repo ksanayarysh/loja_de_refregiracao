@@ -2760,9 +2760,10 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
                     subtotal = float(x["price"] or 0) * n
                     linhas = [(x["id"], n, float(x["price"] or 0))]
             calc = {"subtotal": subtotal} if linhas else None
-            if subtotal > FRETE_SUBSIDIO_MIN and linhas:
+            if linhas:                                    # lucro sempre (aviso no Telegram), pedido pequeno também
                 margem, sem_custo = await margem_detalhe(linhas)
                 calc.update(margem=margem, sem_custo=sem_custo)
+            if subtotal > FRETE_SUBSIDIO_MIN and linhas:
                 g_ok = not await tem_sem_frete_gratis([l[0] for l in linhas])
                 novas = []
                 for o in data["options"]:
@@ -2819,9 +2820,9 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
                         try:
                             sub_me = sum(float(i.get("price") or 0) * float(i.get("qty") or 1) for i in items)
                             calc_me = {"subtotal": sub_me, "envio": True}
+                            mg, sem_custo = await margem_detalhe(linhas_dos_itens(items))
+                            calc_me.update(margem=mg, sem_custo=sem_custo)
                             if sub_me > ENVIO_SUBSIDIO_MIN:
-                                mg, sem_custo = await margem_detalhe(linhas_dos_itens(items))
-                                calc_me.update(margem=mg, sem_custo=sem_custo)
                                 menor_me = min(float(o["price"]) for o in q["options"])
                                 g_ok = not await tem_sem_frete_gratis([i.get("id") for i in items if isinstance(i.get("id"), int)])
                                 opts_pub = [dict(o, price=envio_final(o["price"], sub_me, mg, menor_me, g_ok)) for o in q["options"]]
