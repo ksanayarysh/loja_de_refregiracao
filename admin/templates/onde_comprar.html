@@ -1,0 +1,85 @@
+{% extends "_base_admin.html" %}
+{% block title %}Onde comprar{% endblock %}
+{% block content %}
+{% macro brl(v) %}R$ {{ ('%.2f' % (v or 0)).replace('.', ',') }}{% endmacro %}
+<style>
+  .oc-card{background:#fff;border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .oc-form{display:flex;gap:8px;flex-wrap:wrap;}
+  .oc-form input{flex:1;min-width:220px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;font-size:1rem;}
+  .oc-form button{padding:10px 16px;border:0;border-radius:10px;background:#E2144A;color:#fff;font-weight:800;}
+  .oc-rec{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}
+  .oc-rec div{border:2px solid #16a34a;border-radius:12px;padding:10px 12px;}
+  .oc-rec div.rap{border-color:#2563eb;}
+  .oc-rec b.p{font-size:1.3rem;}
+  table.oc{width:100%;border-collapse:collapse;font-size:.88rem;}
+  table.oc td,table.oc th{padding:7px 6px;border-bottom:1px solid #eee;text-align:left;vertical-align:top;}
+  table.oc td.n{text-align:right;white-space:nowrap;font-weight:800;}
+  .av{color:#b45309;font-weight:800;font-size:.78rem;}
+  .st{font-size:.8rem;color:#666;}
+  .nos{font-size:.9rem;}
+</style>
+<h1>🔎 Onde comprar</h1>
+<p class="subtitle">Digite a peça como no fornecedor (ex.: <em>capacitor 35+6 440v</em>, <em>gás r32 650g</em>). Procura em Eletrofrigor, Frigelar, Refritron, Friopeças, WebContinental, Distriar, Totalar, Dufrio, Mercado Livre e Magalu ao mesmo tempo (~15 s). · <a href="/shopping-list" style="color:#E2144A;font-weight:800">← Compras</a></p>
+
+<div class="oc-card">
+  <form class="oc-form" method="get" action="/compras/onde-comprar" onsubmit="this.querySelector('button').textContent='Procurando…'">
+    <input name="q" value="{{ q }}" placeholder="capacitor 35+6 440v" autofocus>
+    <button type="submit">Procurar</button>
+  </form>
+</div>
+
+{% if res %}
+{% if nosso %}
+<div class="oc-card nos">
+  <b>Nosso cadastro:</b>
+  {% for p in nosso %}<div><a class="prod-link" href="/products/{{ p.id }}/edit">#{{ p.id }} {{ p.name }}</a> —
+    estoque <b>{{ '%g' % p.estoque }}</b> · venda <b>{{ brl(p.sale_price or 0) }}</b>{% if p.cost_price %} · custo atual {{ brl(p.cost_price) }}{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="oc-card">
+  <h2 style="margin-top:0">Recomendação</h2>
+  {% if res.rec.barato %}
+  <div class="oc-rec">
+    {% set o = res.rec.barato %}
+    <div><div>💰 Mais barato</div><b class="p">{{ brl(o.pix) }}</b>{% if o.pix != o.preco %} <span class="st">no Pix ({{ brl(o.preco) }})</span>{% endif %}
+      <div><b>{{ o.site }}</b> — <a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.titulo }}</a></div>
+      {% if o.nota %}<div class="st">{{ o.nota }}</div>{% endif %}
+      {% if res.margem is not none and nosso %}<div class="st">margem com nosso preço ({{ brl(nosso[0].sale_price or 0) }}): <b>{{ res.margem }}%</b>{% if res.margem < 30 %} ⚠️ baixa{% endif %} (sem frete)</div>{% endif %}
+    </div>
+    {% if res.rec.rapido %}{% set r = res.rec.rapido %}
+    <div class="rap"><div>⚡ Mais rápido</div><b class="p">{{ brl(r.pix) }}</b>
+      <div><b>{{ r.site }}</b> — <a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.titulo }}</a></div>
+      <div class="st">{{ r.nota }}</div></div>
+    {% endif %}
+  </div>
+  {% else %}<p class="hint">Não achei preço automático. Use os links de cada site abaixo.</p>{% endif %}
+  <p class="st" style="margin-bottom:0">Preços lidos em {{ res.quando }} (guardados por 6 h · <a href="?q={{ q|urlencode }}&novo=1">procurar de novo</a>). Frete real só no carrinho de cada site.</p>
+</div>
+
+{% if res.ofertas %}
+<div class="oc-card">
+  <h2 style="margin-top:0">Todos os preços</h2>
+  <table class="oc">
+    <tr><th>Site</th><th>Produto</th><th class="n">Preço</th><th class="n">Pix</th></tr>
+    {% for o in res.ofertas %}
+    <tr><td><b>{{ o.site }}</b></td>
+      <td><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.titulo }}</a>{% if o.aviso %}<div class="av">{{ o.aviso }}</div>{% endif %}</td>
+      <td class="n">{{ brl(o.preco) }}</td><td class="n">{{ brl(o.pix) }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="oc-card">
+  <h2 style="margin-top:0">Por site</h2>
+  {% for r in res.sites %}
+  <div style="margin-bottom:6px"><b>{{ r.site.nome }}</b> — <span class="st">{{ r.status }}</span>
+    · <a href="{{ r.url_ok or r.links[0] }}" target="_blank" rel="noopener">abrir busca ↗</a></div>
+  {% endfor %}
+  {% for l in locais %}
+  <div style="margin-bottom:6px"><b>{{ l.nome }}</b> — <span class="st">📞 {{ l.nota }}{% if l.contato %} · {{ l.contato }}{% endif %}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

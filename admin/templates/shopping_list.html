@@ -55,7 +55,7 @@
 
 {% block content %}
 <h1>🛒 Compras</h1>
-<p class="subtitle">A pedir → pedido (onde e quando chega) → chegou (entra direto no estoque) · <a href="/shopping-list/importar" style="color:#E2144A;font-weight:800">📋 importar pedido (colar carrinho)</a> · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ pediram e não tinha</a> · <a href="/reports/reposicao" style="color:#E2144A;font-weight:800">🛒 reposição sugerida</a></p>
+<p class="subtitle">A pedir → pedido (onde e quando chega) → chegou (entra direto no estoque) · <a href="/shopping-list/importar" style="color:#E2144A;font-weight:800">📋 importar pedido (colar carrinho)</a> · <a href="/compras/onde-comprar" style="color:#E2144A;font-weight:800">🔎 onde comprar</a> · <a href="/faltas" style="color:#E2144A;font-weight:800">❓ pediram e não tinha</a> · <a href="/reports/reposicao" style="color:#E2144A;font-weight:800">🛒 reposição sugerida</a></p>
 {% if msg %}<div class="ok-banner">✅ {{ msg }}</div>{% endif %}
 
 <div class="tabs">
@@ -89,7 +89,7 @@
     {% set cs = i.current_stock|float %}{% set ms = (i.min_stock or 0)|float %}
     <tr id="row-{{ i.id }}">
       <td><input type="checkbox" class="chk chk-item" name="item_id" value="{{ i.id }}"></td>
-      <td><div class="pname">{{ i.product_name }}</div>
+      <td><div class="pname">{{ i.product_name }} <a href="/compras/onde-comprar?q={{ i.product_name|urlencode }}" title="Procurar preço nos fornecedores" style="text-decoration:none">🔎</a></div>
         <div class="meta">{{ i.created_at.strftime('%d/%m') }}{% if i.note %} · <em>{{ i.note }}</em>{% endif %}
           <span class="show-m {{ 'zero' if cs <= 0 else ('low' if cs <= ms else '') }}" style="margin-left:4px;">· tem {{ '%g'|format(cs) }} {{ i.unit }}</span></div></td>
       <td class="n hide-m {{ 'zero' if cs <= 0 else ('low' if cs <= ms else '') }}">{{ '%g'|format(cs) }} {{ i.unit }}</td>
