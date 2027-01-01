@@ -93,10 +93,13 @@ _IMG_CACHE_TTL = 12 * 3600  # 12 h (imagens quase não mudam; menos pedidos à a
 ADMIN_INTERNAL_URL = os.environ.get("ADMIN_INTERNAL_URL", "").rstrip("/")
 
 @router.get("/img-proxy")
-async def img_proxy(src: str, w: int = 0):
-    """Проксирует и ресайзит изображение с admin сервиса."""
+async def img_proxy(src: str, w: int = 0, pad: int = 0):
+    """Проксирует и ресайзит изображение с admin сервиса.
+    pad=500 (feed do Google e JSON-LD da página do produto): foto menor que 500x500 vai centralizada num fundo branco de pelo menos 500x500
+    — a foto é a mesma, sem esticar; exigência do Merchant Center a partir de 31/01/2027."""
     import time
-    cache_key = f"{src}:{w}"
+    pad = max(0, min(int(pad or 0), 1500))
+    cache_key = f"{src}:{w}:{pad}"
 
     # Проверяем кеш
     if cache_key in _img_cache:
@@ -144,15 +147,26 @@ async def img_proxy(src: str, w: int = 0):
 
         content = resp.content
 
-        if w > 0:
+        if w > 0 or pad > 0:
             # redimensionar numa thread: PIL é pesado e, no loop do servidor, travava as outras páginas
             # (com 30 imagens ao mesmo tempo as páginas de produto iam de 0,4 s para 2,4 s)
             def _resize(raw: bytes):
                 from PIL import Image
                 import io
                 img = Image.open(io.BytesIO(raw))
-                if img.width > w:
+                if w > 0 and img.width > w:
                     img = img.resize((w, int(img.height * w / img.width)), Image.LANCZOS)
+                if pad > 0 and (img.width < pad or img.height < pad):
+                    if img.mode in ("RGBA", "LA", "P"):
+                        img = img.convert("RGBA")
+                        fundo_png = Image.new("RGB", img.size, (255, 255, 255))
+                        fundo_png.paste(img, mask=img.split()[-1])
+                        img = fundo_png
+                    elif img.mode != "RGB":
+                        img = img.convert("RGB")
+                    fundo = Image.new("RGB", (max(pad, img.width), max(pad, img.height)), (255, 255, 255))
+                    fundo.paste(img, ((fundo.width - img.width) // 2, (fundo.height - img.height) // 2))
+                    img = fundo
                 buf = io.BytesIO()
                 fmt = "WEBP" if src.endswith(".webp") else "JPEG"
                 if fmt == "JPEG" and img.mode not in ("RGB", "L"):
@@ -1367,7 +1381,7 @@ def _product_seo(p: dict, cat_slug: str) -> dict:
     if ADMIN_URL and image.startswith(ADMIN_URL + "/static/"):
         image = image[len(ADMIN_URL):]
     if image.startswith("/static/images/"):
-        image = f"{SITE_URL}/img-proxy?src={image}&w=1000"     # o mesmo endereço do feed do Merchant Center
+        image = f"{SITE_URL}/img-proxy?src={image}&w=1000&pad=500"     # o mesmo endereço do feed do Merchant Center
     elif image.startswith("/"):
         image = SITE_URL + image
     offer = {
@@ -3487,7 +3501,7 @@ async def product_feed():
         if ADMIN_URL and image_url.startswith(ADMIN_URL + "/static/"):
             image_url = image_url[len(ADMIN_URL):]
         if image_url.startswith("/static/"):
-            image_url = f"{base}/img-proxy?src={image_url}&w=1000"
+            image_url = f"{base}/img-proxy?src={image_url}&w=1000&pad=500"   # pad: foto pequena vai num fundo branco 500x500 (Google)
         elif image_url.startswith("/"):
             image_url = f"{base}{image_url}"
 
@@ -3565,7 +3579,7 @@ async def product_feed():
             if ADMIN_URL and img.startswith(ADMIN_URL + "/static/"):
                 img = img[len(ADMIN_URL):]
             if img.startswith("/static/"):
-                img = f"{base}/img-proxy?src={img}&w=1000"
+                img = f"{base}/img-proxy?src={img}&w=1000&pad=500"
             nome = k["name"] if k["name"].lower().startswith("kit") else f"Kit {k['name']}"
             pagos = [i for i in k["items"] if not i["is_gift"]]
             brindes = [i for i in k["items"] if i["is_gift"]]

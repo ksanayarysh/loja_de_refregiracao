@@ -109,7 +109,8 @@ SORT_FIELDS = {
     "id": "p.id",
 }
 
-IMAGE_SIZE = 400
+IMAGE_SIZE = 1200     # lado máximo da foto salva (era 400: o Google Merchant exige 500x500 a partir de 31/01/2027)
+IMAGE_MIN = 500       # foto menor que isso vai num quadrado branco de 500x500 (sem esticar)
 MAX_FILE_MB = 5
 STATIC_DIR = os.environ.get("STATIC_DIR", os.path.join(os.path.dirname(__file__), "static", "images"))
 os.makedirs(STATIC_DIR, exist_ok=True)
@@ -160,7 +161,7 @@ def _parse_promo(value: str) -> Optional[Decimal]:
 
 
 async def _process_image(file: UploadFile) -> Optional[str]:
-    """Сжимает до 400x400, сохраняет в static/images/, возвращает URL."""
+    """Quadrado branco com a foto no centro: lado = lado maior da foto, entre 500 e 1200 px. Salva em static/images/."""
     if not file or not file.filename:
         return None
     try:
@@ -170,8 +171,9 @@ async def _process_image(file: UploadFile) -> Optional[str]:
             return None
         img = Image.open(io.BytesIO(data)).convert("RGB")
         img.thumbnail((IMAGE_SIZE, IMAGE_SIZE), Image.LANCZOS)
-        canvas = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE), (255, 255, 255))
-        offset = ((IMAGE_SIZE - img.width) // 2, (IMAGE_SIZE - img.height) // 2)
+        lado = max(IMAGE_MIN, img.width, img.height)
+        canvas = Image.new("RGB", (lado, lado), (255, 255, 255))
+        offset = ((lado - img.width) // 2, (lado - img.height) // 2)
         canvas.paste(img, offset)
         fname = f"{uuid.uuid4().hex}.jpg"
         canvas.save(os.path.join(STATIC_DIR, fname), format="JPEG", quality=82, optimize=True)
