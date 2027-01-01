@@ -225,7 +225,7 @@ def _json_blobs(html, base):
 
 
 # ── 3) cards do HTML ──────────────────────────────────────────────────────
-_A = re.compile(r'<a\b[^>]*href="([^"#]+)"[^>]*>(.*?)</a>', re.S | re.I)
+_A = re.compile(r'<a\b[^>]*href="([^"#][^"]*)"[^>]*>(.*?)</a>', re.S | re.I)   # ML põe #polycard... no fim do link
 _RS = re.compile(r"R\$\s*(?:&nbsp;|\s)*([\d.]+,\d{2})")
 _ANDES = re.compile(r'andes-money-amount__fraction[^>]*>([\d.]+)</span>(?:\s*<span[^>]*andes-money-amount__cents[^>]*>(\d{2})</span>)?')
 
@@ -244,7 +244,7 @@ def esgotado(txt):
 def _cards(html, base):
     out, ancoras = [], []
     for m in _A.finditer(html):
-        href, inner = m.group(1), m.group(2)
+        href, inner = m.group(1).split("#")[0], m.group(2)
         tit = _limpa(inner)
         if len(tit) < 15:
             tm = re.search(r'title="([^"]{15,})"', m.group(0))
