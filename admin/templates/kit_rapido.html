@@ -170,19 +170,20 @@
   const KP = {{ kits_prontos | tojson }};
   function kpAdd(n) {
     const k = KP[n]; if (!k) return;
-    k.items.forEach(i => {
-      const nome = i.name + (i.gift ? ' (brinde)' : '');
-      const cents = Math.round(i.line_total * 100);
-      const q = i.qty;
-      // preço do kit por unidade; se não dá centavos exatos (R$ 100 / 3), a última unidade leva a diferença
-      // -> a soma no carrinho é exatamente o preço do kit
-      if (q > 1 && Number.isInteger(q) && cents % q !== 0) {
-        const base = Math.floor(cents / q);
-        cart.push({id: i.id, name: nome, price: base / 100, qty: q - 1, unit: i.unit, kit: true});
-        cart.push({id: i.id, name: nome, price: (cents - base * (q - 1)) / 100, qty: 1, unit: i.unit, kit: true});
-      } else {
-        cart.push({id: i.id, name: nome, price: q ? Math.round(cents / q) / 100 : 0, qty: q, unit: i.unit, kit: true});
-      }
+    // uma linha por produto, preço por unidade arredondado; os centavos que sobram do arredondamento
+    // (R$ 78,83 / 3 m) vão para um item com quantidade 1 (ex.: suporte) -> total = preço do kit, sem linhas repetidas
+    const linhas = k.items.map(i => {
+      const price = i.gift ? 0 : (i.qty ? Math.round(i.line_total / i.qty * 100) / 100 : 0);
+      return {id: i.id, name: i.name + (i.gift ? ' (brinde)' : ''), unit: i.unit, qty: i.qty, price,
+              cheio: i.gift ? 0 : (i.price != null ? +i.price : price), alvo: Math.round(i.line_total * 100), gift: i.gift};
+    });
+    let resto = linhas.reduce((t, l) => t + l.alvo, 0) - linhas.reduce((t, l) => t + Math.round(l.price * 100) * l.qty, 0);
+    const um = linhas.find(l => !l.gift && l.qty === 1);
+    if (um && resto) { um.price = Math.round(um.price * 100 + resto) / 100; resto = 0; }
+    linhas.forEach(l => {
+      const ex = cart.find(i => i.id === l.id && i.kit && Math.abs(i.price - l.price) < 0.005);
+      if (ex) ex.qty = kiR(ex.qty + l.qty);
+      else cart.push({id: l.id, name: l.name, price: l.price, qty: l.qty, unit: l.unit, kit: true, cheio: l.cheio});
     });
     localStorage.setItem('mtf_cart', JSON.stringify(cart));
     location.href = '/checkout';

@@ -285,7 +285,8 @@ async def kit_rapido_page(request: Request, _=Depends(basic_auth)):
                     kits_prontos.append({
                         "id": k["id"], "name": k["name"], "total": k["total"], "full_total": k["full_total"],
                         "items": [{"id": i["product_id"], "name": i["name"], "unit": i["unit"], "qty": i["qty"],
-                                   "line_total": i["line_total"], "gift": i["is_gift"], "stock": i["stock"]}
+                                   "line_total": i["line_total"], "gift": i["is_gift"], "stock": i["stock"],
+                                   "price": i.get("price")}
                                   for i in k["items"]]})
     except Exception:
         pass
