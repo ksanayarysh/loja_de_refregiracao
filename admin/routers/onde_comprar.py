@@ -12,6 +12,7 @@ O Google não entra: a API de busca do Google (Custom Search JSON API) foi desli
 """
 import asyncio
 import html as _html
+import os
 import json
 import re
 import time
@@ -49,6 +50,14 @@ SITES = [
     {"nome": "Magalu", "dom": "magazineluiza.com.br", "pix": 0, "frete": None,
      "nota": "vendedor Dufrio: frete caro por item",
      "busca": ["https://www.magazineluiza.com.br/busca/{plus}/"]},
+    {"nome": "Impacto Refrigeração", "dom": "impactorefrigeracao.com.br", "pix": 0.03, "frete": 0, "rapido": True,
+     "nota": "loja perto da MTF — dá para buscar",
+     "busca": ["https://www.impactorefrigeracao.com.br/buscar?q={q}",
+               "https://www.impactorefrigeracao.com.br/busca?q={q}"]},
+    {"nome": "Cata Vento", "dom": "refrigeracaocatavento.com.br", "pix": 0.03, "frete": None,
+     "nota": "Nova Iguaçu; sem frete grátis",
+     "busca": ["https://www.refrigeracaocatavento.com.br/loja/busca.php?loja=602916&palavra_busca={q}",
+               "https://www.refrigeracaocatavento.com.br/busca?q={q}"]},
     {"nome": "Friopeças", "dom": "friopecas.com.br", "pix": 0.05, "frete": None, "nota": "", "vtex": True,
      "busca": ["https://www.friopecas.com.br/api/catalog_system/pub/products/search/?ft={q}&_from=0&_to=29",
                "https://www.friopecas.com.br/{q}?_q={q}&map=ft"]},
@@ -74,8 +83,6 @@ SITES = [
 
 # lojas sem site de busca: aparecem como lembrete (ligar / ir lá). Preencha "contato" quando tiver.
 LOCAIS = [
-    {"nome": "Impacto Refrigeração", "nota": "loja perto da MTF — perguntar no balcão / WhatsApp", "contato": ""},
-    {"nome": "Cata Vento (Nova Iguaçu)", "nota": "também vende no Magalu como «Refrigeração Cata Vento»; desconto no Pix", "contato": ""},
 ]
 
 _UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -142,6 +149,9 @@ def _ld(html, base):
                 if isinstance(of, list):
                     of = of[0] if of else {}
                 pr = _preco(of.get("price") or of.get("lowPrice")) if isinstance(of, dict) else None
+                if isinstance(of, dict) and re.search(r"OutOfStock|SoldOut|Discontinued", str(of.get("availability") or "")):
+                    pr = None                                           # esgotado: não entra
+                    continue
                 out.append({"titulo": _html.unescape(str(d["name"])), "preco": pr,
                             "url": _abs(base, d.get("url") or (of.get("url") if isinstance(of, dict) else "") or base)})
             for k in ("itemListElement", "item", "@graph", "mainEntity"):
@@ -224,8 +234,15 @@ def _limpa(s):
     return re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
 
 
+_ESGOT = re.compile(r"esgotad|indispon[ií]vel|fora de estoque|sem estoque|avise-?me|out ?of ?stock|produto acabou", re.I)
+
+
+def esgotado(txt):
+    return bool(_ESGOT.search(_limpa(txt or "")))
+
+
 def _cards(html, base):
-    out = []
+    out, ancoras = [], []
     for m in _A.finditer(html):
         href, inner = m.group(1), m.group(2)
         tit = _limpa(inner)
@@ -234,7 +251,13 @@ def _cards(html, base):
             tit = _html.unescape(tm.group(1)) if tm else tit
         if len(tit) < 15 or len(tit) > 220:
             continue
-        depois = html[m.end(): m.end() + 2500]
+        ancoras.append((m, href, tit))
+    for i, (m, href, tit) in enumerate(ancoras):
+        # o "card" deste produto: do link anterior até o próximo (não pega o texto do vizinho)
+        fim = ancoras[i + 1][0].start() if i + 1 < len(ancoras) else m.end() + 2500
+        depois = html[m.end(): min(fim, m.end() + 2500)]
+        if esgotado(depois):
+            continue
         pr = None
         am = _ANDES.search(depois)
         rm = _RS.search(depois)
@@ -259,7 +282,8 @@ def _vtex(txt, base):
             pr = _preco(of.get("Price"))
             if pr and of.get("AvailableQuantity", 1) != 0:
                 out.append({"titulo": p.get("productName") or p.get("productTitle") or "", "preco": pr,
-                            "url": _abs(base, p.get("link") or "")})
+                            "url": _abs(base, p.get("link") or ""),
+                            "vtex_sku": p["items"][0].get("itemId"), "vtex_seller": p["items"][0]["sellers"][0].get("sellerId", "1")})
         except (KeyError, IndexError, TypeError):
             continue
     return out
@@ -329,7 +353,7 @@ async def _site(client, site, q):
         if sem:
             paginas = await asyncio.gather(*[_get(client, a["url"]) for a in sem])
             for a, (st2, h2) in zip(sem, paginas):
-                if st2 == 200:
+                if st2 == 200 and not re.search(r">\s*(Esgotado|Indispon[ií]vel|Produto esgotado)\s*<", h2, re.I):
                     for p in _ld(h2, a["url"]):
                         if p.get("preco"):
                             a["preco"] = p["preco"]
@@ -345,21 +369,62 @@ async def _site(client, site, q):
     return res
 
 
+CEP = os.environ.get("ONDE_COMPRAR_CEP", "21040113")      # para onde calcular o frete (1 unidade)
+
+
+async def _frete(client, site, it):
+    """Frete de 1 unidade até o CEP, quando o site tem API pública: VTEX (simulação do carrinho) e Mercado Livre.
+    Devolve (valor, prazo) ou None. Os outros sites: só a estimativa da nota."""
+    try:
+        if it.get("vtex_sku"):
+            base = "https://" + urllib.parse.urlparse(it["url"]).netloc
+            r = await client.post(f"{base}/api/checkout/pub/orderForms/simulation?sc=1", json={
+                "items": [{"id": str(it["vtex_sku"]), "quantity": 1, "seller": str(it.get("vtex_seller") or "1")}],
+                "postalCode": CEP, "country": "BRA"})
+            if r.status_code == 200:
+                slas = [s for li in r.json().get("logisticsInfo", []) for s in li.get("slas", [])]
+                if slas:
+                    s = min(slas, key=lambda x: x.get("price", 0))
+                    return round(s.get("price", 0) / 100, 2), str(s.get("shippingEstimate") or "").replace("bd", " dias úteis")
+        m = re.search(r"MLB-?(\d{6,})", it["url"])
+        if m and "mercadolivre" in it["url"]:
+            r = await client.get(f"https://api.mercadolibre.com/items/MLB{m.group(1)}/shipping_options",
+                                 params={"zip_code": CEP})
+            if r.status_code == 200:
+                ops = r.json().get("options") or []
+                if ops:
+                    o = min(ops, key=lambda x: x.get("cost", 0) or 0)
+                    prazo = ((o.get("estimated_delivery_time") or {}).get("date") or "")[:10]
+                    return round(float(o.get("cost") or 0), 2), prazo
+    except Exception:
+        return None
+    return None
+
+
 async def pesquisar(q: str):
     chave = q.strip().lower()
     if chave in _CACHE and time.time() - _CACHE[chave][0] < _CACHE_S:
         return _CACHE[chave][1]
     async with httpx.AsyncClient(timeout=15, follow_redirects=True, headers=_HEAD) as client:
         sites = await asyncio.gather(*[_site(client, s, q) for s in SITES])
+        tarefas = [(r["site"], it) for r in sites for it in r["itens"][:3]]
+        fretes = await asyncio.gather(*[_frete(client, s, it) for s, it in tarefas])
     ofertas = []
-    for r in sites:
-        s = r["site"]
-        for it in r["itens"][:3]:
-            pix = it["preco"] * (1 - (s.get("pix") or 0))
-            ofertas.append({"site": s["nome"], "titulo": it["titulo"], "url": it["url"], "preco": it["preco"],
-                            "pix": round(pix, 2), "aviso": it.get("aviso", ""), "nota": s.get("nota", ""),
-                            "rapido": s.get("rapido", False), "score": it["score"]})
-    ofertas.sort(key=lambda o: o["pix"])
+    for (s, it), fr in zip(tarefas, fretes):
+        pix = it["preco"] * (1 - (s.get("pix") or 0))
+        if fr:
+            frete, prazo, estim = fr[0], fr[1], False
+        elif s.get("frete") is not None:
+            frete, prazo, estim = float(s["frete"]), "", True
+        else:
+            frete, prazo, estim = None, "", True
+        ofertas.append({"site": s["nome"], "titulo": it["titulo"], "url": it["url"], "preco": it["preco"],
+                        "pix": round(pix, 2), "aviso": it.get("aviso", ""), "nota": s.get("nota", ""),
+                        "rapido": s.get("rapido", False), "score": it["score"],
+                        "frete": frete, "prazo": prazo, "frete_estim": estim,
+                        "total": round(pix + (frete or 0), 2) if frete is not None else None})
+    # ordena pelo total com frete quando sabe; sem frete conhecido vai pelo preço
+    ofertas.sort(key=lambda o: (o["total"] if o["total"] is not None else o["pix"] + 15))
     boas = [o for o in ofertas if not o["aviso"].startswith("⚠️")] or ofertas
     rec = {}
     if boas:

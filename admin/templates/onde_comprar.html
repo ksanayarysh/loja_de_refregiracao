@@ -19,7 +19,7 @@
   .nos{font-size:.9rem;}
 </style>
 <h1>🔎 Onde comprar</h1>
-<p class="subtitle">Digite a peça como no fornecedor (ex.: <em>capacitor 35+6 440v</em>, <em>gás r32 650g</em>). Procura em Eletrofrigor, Frigelar, Refritron, Friopeças, WebContinental, Distriar, Totalar, Dufrio, Mercado Livre e Magalu ao mesmo tempo (~15 s). · <a href="/shopping-list" style="color:#E2144A;font-weight:800">← Compras</a></p>
+<p class="subtitle">Digite a peça como no fornecedor (ex.: <em>capacitor 35+6 440v</em>, <em>gás r32 650g</em>). Procura em Eletrofrigor, Impacto, Cata Vento, Frigelar, Refritron, Friopeças, WebContinental, Distriar, Totalar, Dufrio, Mercado Livre e Magalu ao mesmo tempo (~15 s). · <a href="/shopping-list" style="color:#E2144A;font-weight:800">← Compras</a></p>
 
 <div class="oc-card">
   <form class="oc-form" method="get" action="/compras/onde-comprar" onsubmit="this.querySelector('button').textContent='Procurando…'">
@@ -44,6 +44,7 @@
     {% set o = res.rec.barato %}
     <div><div>💰 Mais barato</div><b class="p">{{ brl(o.pix) }}</b>{% if o.pix != o.preco %} <span class="st">no Pix ({{ brl(o.preco) }})</span>{% endif %}
       <div><b>{{ o.site }}</b> — <a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.titulo }}</a></div>
+      {% if o.frete is not none %}<div class="st">{% if o.frete_estim %}frete estimado{% else %}frete até o CEP{% endif %}: {{ 'grátis/retirada' if o.frete == 0 else brl(o.frete) }}{% if o.prazo %} · {{ o.prazo }}{% endif %} → total <b>{{ brl(o.total) }}</b></div>{% endif %}
       {% if o.nota %}<div class="st">{{ o.nota }}</div>{% endif %}
       {% if res.margem is not none and nosso %}<div class="st">margem com nosso preço ({{ brl(nosso[0].sale_price or 0) }}): <b>{{ res.margem }}%</b>{% if res.margem < 30 %} ⚠️ baixa{% endif %} (sem frete)</div>{% endif %}
     </div>
@@ -54,18 +55,20 @@
     {% endif %}
   </div>
   {% else %}<p class="hint">Não achei preço automático. Use os links de cada site abaixo.</p>{% endif %}
-  <p class="st" style="margin-bottom:0">Preços lidos em {{ res.quando }} (guardados por 6 h · <a href="?q={{ q|urlencode }}&novo=1">procurar de novo</a>). Frete real só no carrinho de cada site.</p>
+  <p class="st" style="margin-bottom:0">Preços lidos em {{ res.quando }} (guardados por 6 h · <a href="?q={{ q|urlencode }}&novo=1">procurar de novo</a>). Frete calculado para o CEP 21040-113 (1 unidade) onde o site deixa (Friopeças, WebContinental, Mercado Livre); «~» = estimativa; «?» = só no carrinho. Esgotados não aparecem.</p>
 </div>
 
 {% if res.ofertas %}
 <div class="oc-card">
   <h2 style="margin-top:0">Todos os preços</h2>
   <table class="oc">
-    <tr><th>Site</th><th>Produto</th><th class="n">Preço</th><th class="n">Pix</th></tr>
+    <tr><th>Site</th><th>Produto</th><th class="n">Preço</th><th class="n">Pix</th><th class="n">Frete (1 un)</th><th class="n">Total</th></tr>
     {% for o in res.ofertas %}
     <tr><td><b>{{ o.site }}</b></td>
       <td><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.titulo }}</a>{% if o.aviso %}<div class="av">{{ o.aviso }}</div>{% endif %}</td>
-      <td class="n">{{ brl(o.preco) }}</td><td class="n">{{ brl(o.pix) }}</td></tr>
+      <td class="n">{{ brl(o.preco) }}</td><td class="n">{{ brl(o.pix) }}</td>
+      <td class="n">{% if o.frete is none %}<span class="st">?</span>{% elif o.frete == 0 %}{% if o.frete_estim %}retirada{% else %}grátis{% endif %}{% else %}{% if o.frete_estim %}~{% endif %}{{ brl(o.frete) }}{% endif %}{% if o.prazo %}<div class="st">{{ o.prazo }}</div>{% endif %}</td>
+      <td class="n">{% if o.total is not none %}{{ brl(o.total) }}{% else %}<span class="st">—</span>{% endif %}</td></tr>
     {% endfor %}
   </table>
 </div>
