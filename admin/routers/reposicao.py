@@ -21,8 +21,16 @@ async def reposicao_page(request: Request, ok: str = "", _=Depends(basic_auth)):
         ignorados = (await conn.execute(text(
             "SELECT p.id, p.name FROM reposicao_ignorar i JOIN products p ON p.id = i.product_id ORDER BY p.name"
         ))).all()
+        # nosso preço de venda (com a promoção, se estiver valendo) — para comparar com o preço de compra
+        hoje = date.today()
+        precos = {}
+        for r in (await conn.execute(text("SELECT id, sale_price, promo_price, promo_until FROM products"))).mappings():
+            cheio = float(r["sale_price"] or 0)
+            promo = float(r["promo_price"] or 0)
+            em_promo = 0 < promo < cheio and (r["promo_until"] is None or r["promo_until"] >= hoje)
+            precos[r["id"]] = {"preco": promo if em_promo else cheio, "cheio": cheio, "promo": em_promo}
     return templates.TemplateResponse("reposicao.html", {
-        "request": request, "rep": rep, "enc": enc, "ignorados": ignorados, "brl": brl, "ok": ok,
+        "request": request, "rep": rep, "enc": enc, "ignorados": ignorados, "brl": brl, "ok": ok, "precos": precos,
         "active_page": "reports",
     })
 

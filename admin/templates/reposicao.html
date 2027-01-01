@@ -41,16 +41,19 @@ Gás por kg conta as botijas fechadas. «Comprar» já desconta o que está pedi
 <a href="#excesso">⚪ Excesso ({{ rep.excesso|length }})</a><a href="#parados">🧊 Parados ({{ enc['itens']|length + enc.placas|length }})</a>
 <span style="align-self:center;color:#16a34a;font-weight:700;font-size:.85rem;">🟢 ok: {{ rep.verde|length }}</span></div>
 
+{% macro preco(pid) %}{% set pr = precos.get(pid) %}{% if pr and pr.cheio %}{% if pr.promo %}<s style="color:#999;font-weight:400;font-size:.78rem;">{{ brl(pr.cheio) }}</s><br><span style="color:#dc2626;">{{ brl(pr.preco) }}</span>{% else %}{{ brl(pr.preco) }}{% endif %}{% else %}<span style="color:#999;">—</span>{% endif %}{% endmacro %}
+
 {% macro tabela(lista, vazio) %}
 {% if lista %}
 <table>
-  <tr><th>Produto</th><th class="n">Tem / alvo</th><th class="n">Já vem</th><th>Comprar</th><th></th></tr>
+  <tr><th>Produto</th><th class="n">Nosso preço</th><th class="n">Tem / alvo</th><th class="n">Já vem</th><th>Comprar</th><th></th></tr>
   {% for cat, itens in lista|groupby('categoria') %}
-  <tr class="cat-row"><td colspan="5">{{ cat }} <span>· {{ itens|length }}</span></td></tr>
+  <tr class="cat-row"><td colspan="6">{{ cat }} <span>· {{ itens|length }}</span></td></tr>
   {% for i in itens %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>
       <div style="font-size:.72rem;color:#888;">prazo {{ i.prazo }} d{% if i.manual %} · alvo manual{% endif %}{% if i.miuda == 'vendeu no último ano' %} · 🔁 vendeu no último ano (manter 2){% elif i.miuda %} · 🔩 peça miúda ({{ i.miuda }}){% endif %}{% if i.ajuste %} · alvo {{ i.ajuste }} em {{ i.ajustado_em.strftime('%d/%m') }}{% endif %}</div></td>
+    <td class="n">{{ preco(i.id) }}</td>
     <td class="n"><b>{{ i.estoque_txt }}</b> / {{ i.alvo_txt }} {{ i.unit }}
       <div class="barra"><span style="width:{{ [ (i.pct * 100)|int, 100 ]|min }}%;background:{{ '#dc2626' if i.zona == 'vermelho' else ('#f59e0b' if i.zona == 'amarelo' else '#16a34a') }}"></span></div></td>
     <td class="n">{{ i.vindo_txt or '' }}</td>
@@ -81,23 +84,24 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
 <td class="n">{{ i.ajustado_em.strftime('%d/%m') }}</td></tr>{% endif %}{% endfor %}</table></div>
 {% endif %}
 <div class="card" id="excesso"><h2>⚪ Excesso</h2><p class="hint">Mais que o dobro do alvo: dinheiro parado além do necessário. Não comprar até baixar.</p>
-{% if rep.excesso %}<table><tr><th>Produto</th><th class="n">Tem / alvo</th><th class="n">Excesso (custo)</th></tr>
+{% if rep.excesso %}<table><tr><th>Produto</th><th class="n">Nosso preço</th><th class="n">Tem / alvo</th><th class="n">Excesso (custo)</th></tr>
 {% for cat, itens in rep.excesso|groupby('categoria') %}
-<tr class="cat-row"><td colspan="2">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor_excesso')) }}</td></tr>
+<tr class="cat-row"><td colspan="3">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor_excesso')) }}</td></tr>
 {% for i in itens|sort(attribute='valor_excesso', reverse=True) %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a></td>
-<td class="n">{{ i.estoque_txt }} / {{ i.alvo_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor_excesso) }}</td></tr>{% endfor %}{% endfor %}</table>
+<td class="n">{{ preco(i.id) }}</td><td class="n">{{ i.estoque_txt }} / {{ i.alvo_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor_excesso) }}</td></tr>{% endfor %}{% endfor %}</table>
 {% else %}<p class="hint">Nada em excesso.</p>{% endif %}</div>
 
 <div class="card" id="parados"><h2>🧊 Parados há {{ enc.dias }}+ dias — {{ brl(enc.total) }} em estoque (pelo custo)</h2>
 <p class="hint">Com estoque e sem nenhuma venda há {{ enc.dias }} dias (produtos que entraram há menos tempo não aparecem). A promoção dura 30 dias e nunca fica abaixo do custo + 10%.</p>
 {% if enc['itens'] %}
 <table>
-  <tr><th>Produto</th><th class="n">Tem</th><th class="n">Parado (custo)</th><th class="n">Última venda</th><th>Sugestão</th><th></th></tr>
+  <tr><th>Produto</th><th class="n">Nosso preço</th><th class="n">Tem</th><th class="n">Parado (custo)</th><th class="n">Última venda</th><th>Sugestão</th><th></th></tr>
   {% for cat, itens in enc['itens']|groupby('categoria') %}
-  <tr class="cat-row"><td colspan="2">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor')) }}</td><td colspan="3"></td></tr>
+  <tr class="cat-row"><td colspan="3">{{ cat }} <span>· {{ itens|length }}</span></td><td class="n">{{ brl(itens|sum(attribute='valor')) }}</td><td colspan="3"></td></tr>
   {% for i in itens|sort(attribute='valor', reverse=True) %}
   <tr>
     <td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<a class="dica" href="/products/{{ i.id }}/edit{{ '#description' if 'descri' in (i.dicas|join(' ')) else '' }}" title="Abrir o cadastro para corrigir">✏️ {{ i.dicas|join(' · ') }}</a>{% endif %}</td>
+    <td class="n">{{ preco(i.id) }}</td>
     <td class="n">{{ i.estoque_txt }} {{ i.unit }}</td>
     <td class="n">{{ brl(i.valor) }}</td>
     <td class="n">{{ i.ultima.strftime('%d/%m/%y') if i.ultima else 'nunca' }}</td>
@@ -113,7 +117,7 @@ Para travar um alvo, preencha «Estoque alvo» no produto.</p>
 <h2 style="margin-top:18px;">Placas paradas (manter: procura existe, são muitos modelos)</h2>
 <p class="hint">Divulgar os modelos compatíveis no site/Instagram em vez de baixar preço.</p>
 <table>{% for i in enc.placas %}<tr><td><a class="prod-link" href="/products/{{ i.id }}/edit">{{ i.name }}</a>{% if i.dicas %}<a class="dica" href="/products/{{ i.id }}/edit{{ '#description' if 'descri' in (i.dicas|join(' ')) else '' }}" title="Abrir o cadastro para corrigir">✏️ {{ i.dicas|join(' · ') }}</a>{% endif %}</td>
-<td class="n">{{ i.estoque_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor) }}</td></tr>{% endfor %}</table>
+<td class="n">{{ preco(i.id) }}</td><td class="n">{{ i.estoque_txt }} {{ i.unit }}</td><td class="n">{{ brl(i.valor) }}</td></tr>{% endfor %}</table>
 {% endif %}
 </div>
 
