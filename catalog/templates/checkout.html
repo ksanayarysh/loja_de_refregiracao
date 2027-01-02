@@ -140,7 +140,7 @@
         <input type="radio" name="dtype" value="retirada" checked>
         <div class="co-opt-main">
           <div class="co-opt-name">Retirada na loja</div>
-          <div class="co-opt-hint">Av. Brasil, 6818 · seg. a sáb., 8h30–18h</div>
+          <div class="co-opt-hint">Av. Brasil, 6818 · seg. a sáb., 9h–18h</div>
         </div>
         <div class="co-opt-price co-free">Grátis</div>
       </label>
@@ -534,7 +534,14 @@ async function calcFrete(auto) {
     $('frete-msg').innerHTML = isMe
       ? `<div class="co-local">📍 ${lugar} · envio por <strong>Correios</strong></div>`
       : `<div class="co-local">📍 ${lugar} · ${d.distance_km.toFixed(1).replace('.', ',')} km · entrega via <strong>${d.options.some(o => o.service === 'UBER') ? 'Lalamove ou Uber' : 'Lalamove'}</strong></div>`;
-    if (d.aviso_domingo) $('frete-msg').innerHTML += `<div class="co-note" style="margin:0 0 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 11px;color:#92400e;">🕗 ${esc(d.aviso_domingo)}</div>`;
+    if (d.aviso_domingo) {
+      // fora do horário: só Correios; quem prefere motoboy fala com a gente e combinamos quando a loja abrir
+      const waMoto = encodeURIComponent('Olá! Vi no site que agora só tem envio pelos Correios, mas prefiro entrega por motoboy. '
+        + 'Itens: ' + cart.map(i => `${i.name} × ${i.qty}`).join(', ') + '. Quando vocês abrirem, podemos combinar?');
+      $('frete-msg').innerHTML += `<div class="co-note" style="margin:0 0 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 11px;color:#92400e;">🕗 ${esc(d.aviso_domingo)}
+        <div style="margin-top:8px;">🛵 <strong>Prefere entrega por motoboy?</strong> Deixe uma mensagem: agora estamos fora do horário, mas <strong>respondemos assim que a loja abrir</strong> para combinar a entrega.</div>
+        <a class="co-wa-link" style="display:block;margin-top:6px;" href="https://wa.me/${WA_NUMBER}?text=${waMoto}" target="_blank" rel="noopener">💬 Deixar mensagem no WhatsApp →</a></div>`;
+    }
     // kit de instalação (tubos, suporte) não vai de moto (regra só da Lalamove)
     const hasKit = !isMe && cart.some(i => i.kit || i.car_only);
     const opts = hasKit ? d.options.filter(o => !KIT_BLOCKED.includes(o.service)) : d.options;
@@ -598,7 +605,7 @@ async function calcFrete(auto) {
   }
 }
 
-// entrega no Rio: aviso conforme a hora do Rio (loja seg–sáb 8h30–18h; pago até 16h sai no mesmo dia)
+// entrega no Rio: aviso conforme a hora do Rio (loja seg–sáb 9h–18h; pago até 16h sai no mesmo dia)
 function notaFechado() {   // loja fechada agora: aviso destacado (vai logo abaixo das opções de entrega)
   const p = {};
   new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
@@ -611,8 +618,8 @@ function notaFechado() {   // loja fechada agora: aviso destacado (vai logo abai
     return box('🌙 <strong>Já fechamos por hoje</strong>, mas pode fazer o seu pedido tranquilo: na <strong>segunda-feira</strong> cedo entramos em contato e enviamos o seu pedido!');
   if (m >= 1080)
     return box('🌙 <strong>Já fechamos por hoje</strong>, mas pode fazer o seu pedido tranquilo: <strong>amanhã</strong> cedo entramos em contato e enviamos o seu pedido!');
-  if (m < 510)
-    return box('☀️ <strong>Ainda não abrimos</strong> (abrimos às 8h30), mas pode fazer o seu pedido: assim que abrirmos entramos em contato e enviamos <strong>hoje</strong>!');
+  if (m < 540)
+    return box('☀️ <strong>Ainda não abrimos</strong> (abrimos às 9h), mas pode fazer o seu pedido: assim que abrirmos entramos em contato e enviamos <strong>hoje</strong>!');
   return '';
 }
 // texto pequeno do prazo (embaixo do endereço); com a loja fechada o aviso já aparece em cima

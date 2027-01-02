@@ -31,17 +31,17 @@ def _client_ip(request) -> str:
 router = APIRouter()
 
 BRT = ZoneInfo("America/Sao_Paulo")
-AVISO_DOMINGO = ("Fora do horário da loja (seg. a sáb., 8h30–17h30) e aos domingos enviamos só pelos "
+AVISO_DOMINGO = ("Fora do horário de entregas (seg. a sáb., 9h–17h30) e aos domingos enviamos só pelos "
                  "Correios — motoboy e Lalamove só dentro do horário.")
 
 
 def so_correios_hoje() -> bool:
-    """Domingo inteiro ou fora de 8h30–17h30 (Brasília): no site só Correios/transportadora, sem motoboy/Lalamove/Uber."""
+    """Domingo inteiro ou fora de 9h–17h30 (Brasília): no site só Correios/transportadora, sem motoboy/Lalamove/Uber."""
     agora = datetime.now(BRT)
     if agora.weekday() == 6:
         return True
     minutos = agora.hour * 60 + agora.minute
-    return not (8 * 60 + 30 <= minutos < 17 * 60 + 30)
+    return not (9 * 60 <= minutos < 17 * 60 + 30)
 
 
 def aviso_entrega() -> str:
@@ -49,13 +49,13 @@ def aviso_entrega() -> str:
     agora = datetime.now(BRT)
     minutos = agora.hour * 60 + agora.minute
     if agora.weekday() == 6:
-        volta = "na segunda-feira, a partir das 8h30"
-    elif minutos < 8 * 60 + 30:
-        volta = "hoje, a partir das 8h30"
+        volta = "na segunda-feira, a partir das 9h"
+    elif minutos < 9 * 60:
+        volta = "hoje, a partir das 9h"
     elif agora.weekday() == 5:
-        volta = "na segunda-feira, a partir das 8h30"
+        volta = "na segunda-feira, a partir das 9h"
     else:
-        volta = "amanhã, a partir das 8h30"
+        volta = "amanhã, a partir das 9h"
     return f"Agora só enviamos pelos Correios. Motoboy e Lalamove voltam {volta}."
 
 # ── Jinja2 фильтр для ресайза изображений ─────────────────────────────────────
@@ -2865,7 +2865,7 @@ async def api_frete_cep(request: Request, cep: str = "", src: str = "", valor: s
         p = int(pid) if pid.isdigit() else None
         asyncio.create_task(_frete_log(request, cep_d, resp.status_code, data,
                                        src[:20], v, p, prod[:160], vd[:80]))
-    # domingo e fora de 8h30–17h30: a loja não chama motoboy/Lalamove/Uber — no site só Correios/transportadora
+    # domingo e fora de 9h–17h30: a loja não chama motoboy/Lalamove/Uber — no site só Correios/transportadora
     if resp.status_code == 200 and so_correios_hoje():
         try:
             pub = _json.loads(resp.body)

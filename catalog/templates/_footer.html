@@ -65,20 +65,20 @@
     <div>
       <div class="mf-col-title">Horários</div>
       <div class="mf-hours">
-        <div>Seg. a Sáb. &nbsp;<strong>08h30 às 18h00</strong></div>
+        <div>Seg. a Sáb. &nbsp;<strong>09h00 às 18h00</strong></div>
         <div class="mf-open-now" style="margin-top:10px;font-weight:600;font-size:.82rem;"></div>
         <script>
         (function () {
           var el = document.currentScript.previousElementSibling;
-          // horário da loja: seg–sáb 08:30–18:00 (hora do Rio)
+          // horário da loja: seg–sáb 09:00–18:00 (hora do Rio)
           var p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
             .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
           var d = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday), m = (+p.hour) * 60 + (+p.minute);
-          var aberto = d >= 1 && d <= 6 && m >= 510 && m < 1080, txt;
+          var aberto = d >= 1 && d <= 6 && m >= 540 && m < 1080, txt;
           if (aberto) txt = '● Aberto agora · até 18h00';
-          else if (d >= 1 && d <= 6 && m < 510) txt = '● Fechado · abre hoje às 08h30';
-          else if (d === 6 || d === 0) txt = '● Fechado · abre segunda às 08h30';
-          else txt = '● Fechado · abre amanhã às 08h30';
+          else if (d >= 1 && d <= 6 && m < 540) txt = '● Fechado · abre hoje às 09h00';
+          else if (d === 6 || d === 0) txt = '● Fechado · abre segunda às 09h00';
+          else txt = '● Fechado · abre amanhã às 09h00';
           el.textContent = txt;
           el.style.color = aberto ? 'var(--green)' : 'var(--muted)';
         })();

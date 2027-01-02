@@ -48,7 +48,7 @@ async def _ensure():
 
 
 def quando_retirar(agora: datetime | None = None) -> str:
-    """Texto curto de quando dá para retirar: hoje até 18h / amanhã a partir de 8h30 / segunda..."""
+    """Texto curto de quando dá para retirar: hoje até 18h / amanhã a partir de 9h / segunda..."""
     agora = agora or datetime.now(BRT)
     dia = agora.weekday()                       # 0 = segunda ... 6 = domingo
     limite = agora.replace(hour=FECHA[0] - 1, minute=30, second=0, microsecond=0)   # até 17h30 dá tempo de separar
@@ -58,7 +58,7 @@ def quando_retirar(agora: datetime | None = None) -> str:
     while prox.weekday() == 6:                  # domingo fechado
         prox += timedelta(days=1)
     nome = "amanhã" if (prox.date() - agora.date()).days == 1 else "na segunda-feira"
-    return f"{nome} a partir das 8h30"
+    return f"{nome} a partir das 9h"
 
 
 @router.post("/api/reserva")

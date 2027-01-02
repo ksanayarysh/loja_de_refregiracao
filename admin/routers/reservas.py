@@ -30,7 +30,7 @@ async def reservas_page(request: Request, ver: str = Query("abertas"), _=Depends
         qtxt = f"{qty:g}"
         numero = f"R-{int(r['id']) + 1000}"      # mesmo número do site (id + 1000)
         msg = (f"Olá, {primeiro}! Aqui é da MTF Refrigeração 😊 Sua reserva {numero} está separada: {r['product_name']} × {qtxt}. "
-               f"Pode retirar na Av. Brasil, 6818 – Bonsucesso (seg. a sáb., 8h30–18h). Pagamento na loja.")
+               f"Pode retirar na Av. Brasil, 6818 – Bonsucesso (seg. a sáb., 9h–18h). Pagamento na loja.")
         lista.append({
             "id": r["id"], "numero": numero, "status": r["status"], "nome": r["name"], "produto": r["product_name"], "qty": qtxt,
             "total": f"{float(r['price'] or 0) * qty:.2f}".replace(".", ","),

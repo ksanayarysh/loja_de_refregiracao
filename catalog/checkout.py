@@ -633,7 +633,7 @@ def _msg_cliente_pago(row) -> str:
         fim = "Avisaremos você assim que ele estiver pronto e o entregador sair para a entrega. 🛵"
     else:
         fim = ("Avisaremos você assim que ele estiver pronto para retirada na loja: "
-               "Av. Brasil, 6818 – Bonsucesso (seg. a sáb., 8h30–18h).")
+               "Av. Brasil, 6818 – Bonsucesso (seg. a sáb., 9h–18h).")
     texto = (f"Olá{', ' + nome if nome else ''}! Aqui é da MTF Refrigeração. 😊\n"
              f"Recebemos o pagamento do seu pedido nº {num_pedido(row['id'])} ✅\n"
              f"Ele já está em processamento e estamos separando os produtos.\n"
